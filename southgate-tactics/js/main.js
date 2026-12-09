@@ -1,0 +1,1498 @@
+/**
+ * Hope Town / 希望镇 — Main Tactics Controller
+ *
+ * Implements the full GBA Tactics loop:
+ * Hope Town Hub -> Lead Selection -> Battle Deployment -> Opening Narrative ->
+ * Player Phase (Select -> Range Preview -> Path Arrow -> Move -> Action Menu [Attack/Escape/Item/Wait]
+ *   -> Battle Forecast -> Side-view Cut-in OR Fast Map Clash -> EXP/Level-Up -> Undo Move) ->
+ * Enemy Phase (AI decision -> Smooth march -> Combat) -> Gatehouse Heal -> Victory / Defeat.
+ */
+
+import {
+  applyCombatResult,
+  calcAttackSpeed,
+  calcCombatForecast,
+  getEffectiveStats,
+  resolveCombat
+} from '../lib/combat.js';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js';
+import { getMoveCost, TERRAINS } from './data/terrains.js';
+import { createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js';
+import { parseMapGrid, SOUTH_GATE_MAPS } from './data/maps.js';
+import {
+  computeEnemyDangerZone,
+  computeMoveAndAttackRange,
+  getAttackableTargetsFrom,
+  getLivingUnits,
+  getUnitAt,
+  manhattan,
+  reconstructPath,
+  tileKey,
+  updatePreviewPath
+} from './engine/grid.js';
+import { decideEnemyAction } from './engine/ai.js';
+import { sound } from './engine/audio.js';
+import { MapRenderer } from './render/mapRenderer.js';
+import { BattleScenePlayer } from './render/battleScene.js';
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// ==================== GLOBAL APP STATE ====================
+const appState = {
+  screen: 'town', // 'town' | 'battle'
+  clearedMaps: new Set(),
+  selectedSquads: {
+    south_stonegate: [],
+    south_frontier:  [],
+    south_regent:    []
+  },
+  nftWallet: {
+    account: null,
+    status: 'disconnected', // disconnected | loading | ready | noWallet | error
+    list: []
+  },
+  fullAnimations: true,
+
+  // Active Battle State
+  mapDef: null,
+  map: null,
+  units: [],
+  turn: 1,
+  phase: 'player', // 'player' | 'enemy'
+  mode: 'idle',    // 'idle' | 'move_select' | 'action_menu' | 'target_select' | 'forecast' | 'busy' | 'ended'
+  cursor: { x: 0, y: 0 },
+  selectedUnit: null,
+  originPos: null,
+  moveRange: null,
+  attackRange: null,
+  previewPath: [],
+  targetSet: null,
+  pendingTarget: null,
+  showDangerZone: false,
+  dangerZone: new Set(),
+  foesDefeated: 0,
+  alliesRetreated: 0,
+  toastTimer: null
+};
+
+const canvas = document.getElementById('map-canvas');
+const renderer = new MapRenderer(canvas);
+const battlePlayer = new BattleScenePlayer(
+  document.getElementById('battle-overlay'),
+  document.getElementById('battle-canvas')
+);
+
+// ==================== HOPE TOWN HUB RENDERING (SOUTH GATE ONLY) ====================
+const CLASS_LABEL_KEY = {
+  sword: 'classSword',
+  archer: 'classArcher',
+  armor: 'classArmor',
+  cavalier: 'classCavalier',
+  thief: 'classThief',
+  fighter: 'classFighter'
+};
+
+function nftClassLabel(classKey) {
+  return t(CLASS_LABEL_KEY[classKey] || 'classSword');
+}
+
+function nftDisplayName(nft) {
+  return {
+    zh: `${nftClassLabelFor('zh', nft.classKey)} #${nft.tokenId}`,
+    en: `${nftClassLabelFor('en', nft.classKey)} #${nft.tokenId}`
+  };
+}
+
+function nftClassLabelFor(lang, classKey) {
+  const key = CLASS_LABEL_KEY[classKey] || 'classSword';
+  const table = STRINGS[lang] || STRINGS.zh;
+  return table[key] || classKey;
+}
+
+function ownedNftIds() {
+  return new Set((appState.nftWallet.list || []).map(n => n.tokenId));
+}
+
+function selectedNftIds(mapId) {
+  const owned = ownedNftIds();
+  const cur = appState.selectedSquads[mapId] || [];
+  return cur.filter(id => owned.has(id)).slice(0, 6);
+}
+
+function renderNftWalletBar() {
+  const bar = document.getElementById('nft-wallet-bar');
+  if (!bar) return;
+  const count = (appState.nftWallet.list || []).length;
+  const status = count
+    ? t('nftReady').replace('{n}', String(count))
+    : t('nftFromGame');
+  bar.innerHTML = `<div class="nft-wallet-status">${status}</div>`;
+}
+
+
+function exitToSouthGateMap() {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'hopetown-tactics-exit' }, '*');
+      return;
+    }
+  } catch (e) {}
+  showTownScreen();
+}
+
+function renderTownHub() {
+  document.getElementById('hub-title').textContent = t('gameTitle');
+  document.getElementById('hub-subtitle').textContent = t('gameSubTitle');
+  document.getElementById('hub-lang-btn').textContent = t('langSwitch');
+  document.getElementById('hub-mute-btn').textContent = sound.muted ? t('btnMuted') : t('btnMute');
+  const backSouth = document.getElementById('hub-back-south-btn');
+  if (backSouth) backSouth.textContent = t('backToSouthGate');
+  document.getElementById('south-title').textContent = t('southGateTitle');
+  renderNftWalletBar();
+
+  const roster = appState.nftWallet.list || [];
+  const southCards = document.getElementById('south-cards');
+  southCards.innerHTML = SOUTH_GATE_MAPS.map(s => {
+    const isCleared = appState.clearedMaps.has(s.id);
+    const squad = selectedNftIds(s.id);
+    const chips = roster.map(nft => {
+      const templateId = templateIdForClass(nft.classKey);
+      const h = HERO_TEMPLATES[templateId];
+      const active = squad.includes(nft.tokenId);
+      const portrait = h ? h.portrait : '';
+      return `<button type="button" class="lead-chip ${active ? 'selected' : ''}" data-map="${s.id}" data-nft="${nft.tokenId}">
+        <img src="${portrait}" alt="" />
+        <span>${nftClassLabel(nft.classKey)} #${nft.tokenId}</span>
+      </button>`;
+    }).join('');
+    return `
+    <div class="fe-panel south-card">
+      <div class="map-card-top">
+        <h3>${pickText(s.name)}</h3>
+        <div class="map-badges">
+          <span class="badge badge-faction">${pickText(s.factionBadge)}</span>
+          ${s.requiresPromoted ? `<span class="badge badge-bonus">${t('promotedBadge')}</span>` : ''}
+          ${isCleared ? `<span class="badge badge-cleared">✓ ${t('clearedBadge')}</span>` : ''}
+        </div>
+      </div>
+      <p class="map-card-desc">${pickText(s.locationDesc)}</p>
+      <div class="map-obj-box"><strong>${t('objectiveLabel')}:</strong> ${pickText(s.objectiveText)}</div>
+      <div class="south-reward">${pickText(s.rewardText)}</div>
+      <div class="lead-picker">
+        <span class="lead-picker-label">${t('squadPickerLabel')} (${squad.length}/6):</span>
+        ${chips}
+      </div>
+      <div class="map-card-foot">
+        <span class="map-size-meta">${pickText(s.requirementText)}</span>
+        <button class="fe-btn fe-btn-gold fe-btn-sm south-go-btn" data-map="${s.id}">${t('enterBattle')}</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  southCards.querySelectorAll('.lead-chip[data-nft]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.uiCursor();
+      const mapId = btn.dataset.map;
+      const tokenId = btn.dataset.nft;
+      const cur = selectedNftIds(mapId);
+      if (cur.includes(tokenId)) {
+        appState.selectedSquads[mapId] = cur.filter(id => id !== tokenId);
+      } else if (cur.length < 6) {
+        appState.selectedSquads[mapId] = [...cur, tokenId];
+      }
+      renderTownHub();
+    });
+  });
+
+  southCards.querySelectorAll('.south-go-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sound.unlock();
+      sound.uiSelect();
+      const chosen = selectedNftIds(btn.dataset.map);
+      if (!chosen.length) {
+        showToast(t('nftNeedSelect'));
+        return;
+      }
+      startBattle(btn.dataset.map);
+    });
+  });
+}
+
+let partySelectionPrimed = false;
+
+function applyGameParty(list) {
+  appState.nftWallet.list = Array.isArray(list) ? list : [];
+  appState.nftWallet.status = 'ready';
+  const owned = new Set(appState.nftWallet.list.map(n => n.tokenId));
+  const defaults = appState.nftWallet.list.map(n => n.tokenId).slice(0, 6);
+  Object.keys(appState.selectedSquads).forEach(mapId => {
+    const cur = (appState.selectedSquads[mapId] || []).filter(id => owned.has(id));
+    if (!partySelectionPrimed && cur.length === 0) {
+      appState.selectedSquads[mapId] = defaults.slice();
+    } else {
+      appState.selectedSquads[mapId] = cur;
+    }
+  });
+  if (defaults.length) partySelectionPrimed = true;
+  if (appState.screen === 'town') renderTownHub();
+}
+
+function showTownScreen() {
+  appState.screen = 'town';
+  appState.mode = 'idle';
+  document.getElementById('battle-screen').classList.add('hidden');
+  document.getElementById('town-screen').classList.remove('hidden');
+  document.getElementById('result-modal').classList.add('hidden');
+  document.getElementById('unit-modal').classList.add('hidden');
+  renderTownHub();
+  sound.playBgm('town');
+}
+
+// ==================== BATTLE INITIALIZATION ====================
+function startBattle(mapId) {
+  const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
+  const map = parseMapGrid(mapDef);
+  const units = [];
+
+  const chosenSquad = selectedNftIds(mapDef.id);
+  const isPromoted = !!mapDef.requiresPromoted;
+  if (!chosenSquad.length) {
+    showToast(t('nftNeedSelect'));
+    return;
+  }
+
+  chosenSquad.forEach((tokenId, idx) => {
+    const slot = mapDef.playerSlots[idx];
+    const nft = (appState.nftWallet.list || []).find(n => n.tokenId === tokenId);
+    const templateId = nft ? templateIdForClass(nft.classKey) : null;
+    const tpl = templateId ? HERO_TEMPLATES[templateId] : null;
+    if (!slot || !tpl || !nft) return;
+    units.push(createUnitInstance(`p_nft_${tokenId}`, tpl, {
+      faction: 'player',
+      isLead: idx === 0,
+      promoted: isPromoted,
+      x: slot.x,
+      y: slot.y,
+      customName: nftDisplayName(nft)
+    }));
+  });
+
+  // Spawn Human Enemies
+  for (const eSpec of mapDef.enemies) {
+    const tpl = ENEMY_TEMPLATES[eSpec.template];
+    if (!tpl) continue;
+    units.push(createUnitInstance(eSpec.id, tpl, {
+      faction: 'enemy',
+      aiMode: eSpec.aiMode,
+      x: eSpec.x,
+      y: eSpec.y
+    }));
+  }
+
+  appState.screen = 'battle';
+  appState.mapDef = mapDef;
+  appState.map = map;
+  appState.units = units;
+  appState.turn = 1;
+  appState.phase = 'player';
+  appState.mode = 'idle';
+  appState.selectedUnit = null;
+  appState.originPos = null;
+  appState.moveRange = null;
+  appState.attackRange = null;
+  appState.previewPath = [];
+  appState.targetSet = null;
+  appState.pendingTarget = null;
+  appState.foesDefeated = 0;
+  appState.alliesRetreated = 0;
+  appState.dangerZone = computeEnemyDangerZone(map, units);
+
+  const leadUnit = units.find(u => u.faction === 'player') || units[0];
+  appState.cursor = { x: leadUnit.x, y: leadUnit.y };
+
+  document.getElementById('town-screen').classList.add('hidden');
+  document.getElementById('battle-screen').classList.remove('hidden');
+  document.getElementById('result-modal').classList.add('hidden');
+  document.getElementById('unit-modal').classList.add('hidden');
+  hideActionMenu();
+  hideForecast();
+
+  renderer.centerOnMap(map);
+  updateBattleHud();
+  sound.playBgm('battle');
+
+  // Show FE7 opening phase banner & lead character dialogue
+  runOpeningSequence(leadUnit);
+}
+
+async function runOpeningSequence(leadUnit) {
+  appState.mode = 'busy';
+  await showPhaseBanner('player', appState.turn);
+  appState.mode = 'idle';
+  if (appState.mapDef.openingLine && leadUnit) {
+    showDialogue(leadUnit, pickText(appState.mapDef.openingLine));
+  }
+}
+
+// ==================== HUD & OVERLAY UPDATES ====================
+function updateBattleHud() {
+  if (appState.screen !== 'battle' || !appState.mapDef) return;
+
+  const phasePill = document.getElementById('hud-phase-pill');
+  phasePill.textContent = appState.phase === 'player' ? t('playerPhase') : t('enemyPhase');
+  phasePill.className = `phase-pill ${appState.phase}`;
+
+  document.getElementById('hud-turn').textContent = `${t('turnLabel')} ${appState.turn} / ${appState.mapDef.maxTurns}`;
+  document.getElementById('hud-map-name').textContent = pickText(appState.mapDef.shortName);
+  document.getElementById('hud-obj-label').textContent = t('objectiveLabel');
+  document.getElementById('hud-obj-text').textContent = pickText(appState.mapDef.objectiveText);
+  document.getElementById('hud-objective-chip').title =
+    `${t('objectiveLabel')}: ${pickText(appState.mapDef.objectiveText)}\n${t('defeatCondLabel')}: ${pickText(appState.mapDef.defeatText)}`;
+
+  const dangerBtn = document.getElementById('btn-danger');
+  dangerBtn.textContent = t('btnDanger');
+  dangerBtn.classList.toggle('active-toggle', appState.showDangerZone);
+
+  document.getElementById('btn-anim').textContent = appState.fullAnimations ? t('btnAnimFull') : t('btnAnimFast');
+  document.getElementById('btn-mute').textContent = sound.muted ? t('btnMuted') : t('btnMute');
+  document.getElementById('btn-lang').textContent = t('langSwitch');
+  document.getElementById('btn-end-turn').textContent = t('btnEndTurn');
+  document.getElementById('btn-back-town').textContent = t('backToTown');
+  document.getElementById('hud-controls-hint').textContent = t('hintControls');
+
+  updateCursorHud();
+}
+
+function updateCursorHud() {
+  if (!appState.map) return;
+  const { x, y } = appState.cursor;
+  const terrainId = appState.map.tiles[y]?.[x] || 'plain';
+  const terr = TERRAINS[terrainId] || TERRAINS.plain;
+
+  document.getElementById('th-name').textContent = pickText(terr.name);
+  document.getElementById('th-coords').textContent = `(${x}, ${y})`;
+  document.getElementById('th-def-label').textContent = t('defShort');
+  document.getElementById('th-avo-label').textContent = t('avoShort');
+  document.getElementById('th-mov-label').textContent = t('movShort');
+  document.getElementById('th-def').textContent = terr.def > 0 ? `+${terr.def}` : '0';
+  document.getElementById('th-avo').textContent = terr.avo > 0 ? `+${terr.avo}` : '0';
+
+  const moveType = appState.selectedUnit?.moveType || 'infantry';
+  const cost = getMoveCost(terrainId, moveType);
+  document.getElementById('th-mov').textContent = cost == null ? '✕' : String(cost);
+
+  const unit = getUnitAt(appState.units, x, y) || appState.selectedUnit;
+  const unitHud = document.getElementById('unit-hud');
+  if (!unit) {
+    unitHud.classList.add('hidden');
+    return;
+  }
+
+  unitHud.classList.remove('hidden');
+  unitHud.classList.toggle('enemy-card', unit.faction !== 'player');
+  document.getElementById('uh-portrait').src = unit.portrait;
+  document.getElementById('uh-lv').textContent = `${t('lvShort')}.${unit.level}`;
+  document.getElementById('uh-name').textContent = pickText(unit.name);
+  document.getElementById('uh-faction').textContent = t(unit.factionKey);
+  document.getElementById('uh-class').textContent = `${t(`class_${unit.classId}`)} · ${t('movShort')} ${getEffectiveStats(unit).mov}`;
+
+  const badges = [];
+  if (unit.promoted) badges.push(`✦ ${t('promotedBadge')}`);
+  if (unit.isBoss) badges.push(`★ ${t('bossTag')}`);
+  if (unit.relicHolder) badges.push(`🗝 ${t('relicHolderTag')}`);
+  if (unit.traitId === 'wind_step') badges.push(`⚡ ${t('traitWindStep')}`);
+  if (unit.acted && unit.faction === 'player') badges.push(t('unitActed'));
+  document.getElementById('uh-badges').textContent = badges.join(' ');
+
+  const pct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
+  document.getElementById('uh-hp-fill').style.width = `${pct}%`;
+  document.getElementById('uh-hp-num').textContent = `${unit.hp}/${unit.maxHp}`;
+
+  const w = unit.weapon;
+  const wText = w
+    ? `${pickText(w.name)} (${t(`wtype_${w.type}`)}) ${w.uses}/${w.maxUses}`
+    : '--';
+  document.getElementById('uh-weapon').textContent = wText;
+  document.getElementById('uh-inspect-btn').textContent = t('btnStatus');
+  document.getElementById('uh-inspect-btn').onclick = () => openUnitModal(unit);
+}
+
+function showToast(msg, duration = 2200) {
+  const bar = document.getElementById('toast-bar');
+  bar.textContent = msg;
+  bar.classList.remove('hidden');
+  if (appState.toastTimer) clearTimeout(appState.toastTimer);
+  appState.toastTimer = setTimeout(() => bar.classList.add('hidden'), duration);
+}
+
+function showDialogue(unit, text) {
+  const box = document.getElementById('dialogue-banner');
+  document.getElementById('dlg-mug').src = unit.portrait;
+  document.getElementById('dlg-speaker').textContent = pickText(unit.name);
+  document.getElementById('dlg-text').textContent = text;
+  box.classList.remove('hidden');
+}
+
+function hideDialogue() {
+  document.getElementById('dialogue-banner').classList.add('hidden');
+}
+
+async function showPhaseBanner(phase, turnNum) {
+  const el = document.getElementById('phase-banner');
+  el.classList.toggle('enemy', phase === 'enemy');
+  document.getElementById('phase-banner-main').textContent =
+    phase === 'player' ? t('playerPhase') : t('enemyPhase');
+  document.getElementById('phase-banner-sub').textContent =
+    `${t('turnLabel')} ${turnNum} / ${appState.mapDef.maxTurns}`;
+  el.classList.remove('hidden');
+  sound.uiPhase(phase === 'player');
+  await sleep(980);
+  el.classList.add('hidden');
+}
+
+// ==================== UNIT INSPECTION MODAL ====================
+function openUnitModal(unit) {
+  if (!unit) return;
+  sound.uiSelect();
+  const eff = getEffectiveStats(unit);
+  const asVal = calcAttackSpeed(unit, unit.weapon);
+  document.getElementById('um-portrait').src = unit.portrait;
+  document.getElementById('um-name').textContent = pickText(unit.name);
+  document.getElementById('um-sub').textContent =
+    `${t(unit.factionKey)} · ${t(`class_${unit.classId}`)} · ${t('lvShort')}.${unit.level}` +
+    (unit.promoted ? ` · ${t('promotedBadge')}` : '');
+  document.getElementById('um-hp-line').textContent = `HP ${unit.hp} / ${unit.maxHp}`;
+
+  const statCells = [
+    [t('strShort'), eff.str],
+    [t('sklShort'), eff.skl],
+    [t('spdShort'), eff.spd],
+    [t('lckShort'), eff.lck],
+    [t('defShort'), eff.def],
+    [t('conShort'), eff.con],
+    [t('movShort'), eff.mov],
+    [t('asShort'), asVal]
+  ];
+  document.getElementById('um-stats-grid').innerHTML = statCells
+    .map(([l, v]) => `<div class="um-stat-cell"><span>${l}</span><strong>${v}</strong></div>`)
+    .join('');
+
+  const w = unit.weapon;
+  document.getElementById('um-weapon-box').innerHTML = w
+    ? `<strong>${pickText(w.name)}</strong> [${t(`wtype_${w.type}`)}] — ` +
+      `${t('dmgLabel')} ${w.mt} · ${t('hitLabel')} ${w.hit} · ${t('critLabel')} ${w.crit} · ` +
+      `Rng ${w.minRange}-${w.maxRange} · ${w.uses}/${w.maxUses}`
+    : '--';
+
+  const traitBox = document.getElementById('um-trait-box');
+  if (unit.traitId === 'wind_step') {
+    traitBox.innerHTML = `<strong>⚡ ${t('traitWindStep')}</strong> — ${t('traitWindStepDesc')}`;
+    traitBox.classList.remove('hidden');
+  } else {
+    traitBox.classList.add('hidden');
+  }
+
+  const loreBox = document.getElementById('um-lore-box');
+  if (unit.carriedItem || unit.goal) {
+    loreBox.innerHTML = `
+      <div><strong>${t('carriedItemLabel')}:</strong> ${pickText(unit.carriedItem)}</div>
+      <div style="margin-top:6px;"><strong>${t('personalGoalLabel')}:</strong> ${pickText(unit.goal)}</div>
+    `;
+    loreBox.classList.remove('hidden');
+  } else {
+    loreBox.classList.add('hidden');
+  }
+
+  document.getElementById('unit-modal').classList.remove('hidden');
+}
+
+// ==================== PLAYER INTERACTION FLOW ====================
+function selectPlayerUnit(unit) {
+  hideDialogue();
+  appState.selectedUnit = unit;
+  appState.originPos = { x: unit.x, y: unit.y };
+  const { reachable, attackable } = computeMoveAndAttackRange(unit, appState.map, appState.units);
+  appState.moveRange = reachable;
+  appState.attackRange = attackable;
+  appState.previewPath = [{ x: unit.x, y: unit.y }];
+  appState.targetSet = null;
+  appState.mode = 'move_select';
+  sound.uiSelect();
+  updateCursorHud();
+}
+
+function cancelSelectionToIdle() {
+  if (appState.selectedUnit && appState.originPos) {
+    appState.selectedUnit.x = appState.originPos.x;
+    appState.selectedUnit.y = appState.originPos.y;
+    renderer.unitAnimOverrides.delete(appState.selectedUnit.id);
+  }
+  appState.selectedUnit = null;
+  appState.originPos = null;
+  appState.moveRange = null;
+  appState.attackRange = null;
+  appState.previewPath = [];
+  appState.targetSet = null;
+  appState.pendingTarget = null;
+  appState.mode = 'idle';
+  hideActionMenu();
+  hideForecast();
+  updateCursorHud();
+}
+
+async function animateUnitAlongPath(unit, path) {
+  if (!path || path.length <= 1) return;
+  for (let i = 1; i < path.length; i++) {
+    const from = path[i - 1];
+    const to = path[i];
+    sound.playStepForMoveType(unit.moveType);
+    const frames = 5;
+    for (let f = 1; f <= frames; f++) {
+      const p = f / frames;
+      renderer.unitAnimOverrides.set(unit.id, {
+        x: from.x + (to.x - from.x) * p,
+        y: from.y + (to.y - from.y) * p
+      });
+      await sleep(18);
+    }
+  }
+  const last = path[path.length - 1];
+  unit.x = last.x;
+  unit.y = last.y;
+  renderer.unitAnimOverrides.delete(unit.id);
+}
+
+async function moveUnitAndOpenMenu(unit, destX, destY, path) {
+  appState.mode = 'busy';
+  appState.moveRange = null;
+  appState.attackRange = null;
+  appState.previewPath = [];
+
+  await animateUnitAlongPath(unit, path);
+  appState.cursor = { x: destX, y: destY };
+  appState.mode = 'action_menu';
+  updateCursorHud();
+  openActionMenu(unit);
+}
+
+function openActionMenu(unit, showItems = false) {
+  const menu = document.getElementById('action-menu');
+  const list = document.getElementById('action-menu-list');
+  list.innerHTML = '';
+
+  const targets = getAttackableTargetsFrom(unit, unit.x, unit.y, appState.units);
+  const terrainId = appState.map.tiles[unit.y][unit.x];
+  const onExit = TERRAINS[terrainId]?.isExit;
+  const canEscape = onExit && (
+    appState.mapDef.victoryType === 'boss_or_escape_all' ||
+    appState.mapDef.victoryType === 'escape_lead' ||
+    appState.mapDef.victoryType === 'survive_or_escape'
+  );
+
+  if (showItems) {
+    const salve = unit.items.find(i => i.id === 'salve');
+    const oil = unit.items.find(i => i.id === 'oil');
+
+    if (salve && salve.uses > 0) {
+      const b = document.createElement('button');
+      b.className = 'action-item-btn';
+      b.innerHTML = `<span>🧪 ${t('itemHealName')} (${salve.uses})</span><small>${t('itemHealDesc')}</small>`;
+      b.onclick = () => useUnitItem(unit, salve);
+      list.appendChild(b);
+    }
+    if (oil && oil.uses > 0) {
+      const b = document.createElement('button');
+      b.className = 'action-item-btn';
+      b.innerHTML = `<span>🛢 ${t('itemRepairName')} (${oil.uses})</span><small>${t('itemRepairDesc')}</small>`;
+      b.onclick = () => useUnitItem(unit, oil);
+      list.appendChild(b);
+    }
+    if (list.children.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:6px 10px;font-size:12px;color:#b3bed8;';
+      empty.textContent = t('noItemLeft');
+      list.appendChild(empty);
+    }
+    const back = document.createElement('button');
+    back.className = 'action-item-btn';
+    back.textContent = `← ${t('actCancel')}`;
+    back.onclick = () => {
+      sound.uiCancel();
+      openActionMenu(unit, false);
+    };
+    list.appendChild(back);
+  } else {
+    if (targets.length > 0) {
+      const atkBtn = document.createElement('button');
+      atkBtn.className = 'action-item-btn primary';
+      atkBtn.innerHTML = `<span>⚔ ${t('actAttack')}</span><small>${targets.length}</small>`;
+      atkBtn.onclick = () => enterTargetSelect(unit, targets);
+      list.appendChild(atkBtn);
+    }
+
+    if (canEscape) {
+      const escBtn = document.createElement('button');
+      escBtn.className = 'action-item-btn escape-act';
+      escBtn.innerHTML = `<span>🚩 ${t('actEscape')}</span>`;
+      escBtn.onclick = () => performEscape(unit);
+      list.appendChild(escBtn);
+    }
+
+    const itemBtn = document.createElement('button');
+    itemBtn.className = 'action-item-btn';
+    const totalUses = unit.items.reduce((s, it) => s + it.uses, 0);
+    itemBtn.innerHTML = `<span>🎒 ${t('actItem')}</span><small>${totalUses}</small>`;
+    itemBtn.onclick = () => {
+      sound.uiSelect();
+      openActionMenu(unit, true);
+    };
+    list.appendChild(itemBtn);
+
+    const waitBtn = document.createElement('button');
+    waitBtn.className = 'action-item-btn';
+    waitBtn.innerHTML = `<span>🛡 ${t('actWait')}</span>`;
+    waitBtn.onclick = () => commitUnitWait(unit);
+    list.appendChild(waitBtn);
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'action-item-btn';
+    cancelBtn.innerHTML = `<span>↩ ${t('actCancel')}</span>`;
+    cancelBtn.onclick = () => {
+      sound.uiCancel();
+      cancelSelectionToIdle();
+    };
+    list.appendChild(cancelBtn);
+  }
+
+  // Position cleanly beside the unit without clipping off-screen
+  const pos = renderer.tileToScreen(unit.x, unit.y);
+  const vp = document.getElementById('map-viewport').getBoundingClientRect();
+  menu.classList.remove('hidden');
+  const mw = menu.offsetWidth || 165;
+  const mh = menu.offsetHeight || 190;
+  let left = pos.x + 36;
+  if (left + mw > vp.width - 14) left = pos.x - mw - 36;
+  left = Math.max(12, Math.min(vp.width - mw - 12, left));
+  let top = pos.y - mh / 2;
+  top = Math.max(12, Math.min(vp.height - mh - 12, top));
+
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function hideActionMenu() {
+  document.getElementById('action-menu').classList.add('hidden');
+}
+
+function useUnitItem(unit, item) {
+  hideActionMenu();
+  item.uses = Math.max(0, item.uses - 1);
+  if (item.id === 'salve') {
+    const healed = Math.min(unit.maxHp - unit.hp, 12);
+    unit.hp = Math.min(unit.maxHp, unit.hp + 12);
+    sound.uiHeal();
+    renderer.spawnFloatText(unit.x, unit.y, `+${healed} HP`, '#69f0ae');
+    showToast(`${pickText(unit.name)} ${t('itemHealName')} +${healed} HP`);
+  } else if (item.id === 'oil' && unit.weapon) {
+    const restored = Math.min(unit.weapon.maxUses - unit.weapon.uses, 15);
+    unit.weapon.uses = Math.min(unit.weapon.maxUses, unit.weapon.uses + 15);
+    sound.uiHeal();
+    renderer.spawnFloatText(unit.x, unit.y, `+${restored} USE`, '#ffe066');
+    showToast(`${pickText(unit.weapon.name)} +${restored}`);
+  }
+  finishUnitTurn(unit);
+}
+
+function performEscape(unit) {
+  hideActionMenu();
+  sound.uiHeal();
+  unit.escaped = true;
+  unit.acted = true;
+  renderer.spawnFloatText(unit.x, unit.y, t('actEscape'), '#ffe066');
+  showToast(`${pickText(unit.name)} ${t('escapedLog')}`);
+  finishUnitTurn(unit);
+}
+
+function commitUnitWait(unit) {
+  hideActionMenu();
+  sound.uiSelect();
+  finishUnitTurn(unit);
+}
+
+function enterTargetSelect(unit, targets) {
+  hideActionMenu();
+  sound.uiSelect();
+  appState.targetSet = new Set(targets.map(e => tileKey(e.x, e.y)));
+  appState.mode = 'target_select';
+  // Immediately preview forecast on first target!
+  openForecast(unit, targets[0]);
+}
+
+function openForecast(playerUnit, enemyUnit) {
+  appState.pendingTarget = enemyUnit;
+  appState.mode = 'forecast';
+  appState.cursor = { x: enemyUnit.x, y: enemyUnit.y };
+
+  const pTerr = TERRAINS[appState.map.tiles[playerUnit.y][playerUnit.x]] || TERRAINS.plain;
+  const eTerr = TERRAINS[appState.map.tiles[enemyUnit.y][enemyUnit.x]] || TERRAINS.plain;
+  const dist = manhattan(playerUnit.x, playerUnit.y, enemyUnit.x, enemyUnit.y);
+  const fc = calcCombatForecast(playerUnit, enemyUnit, pTerr, eTerr, dist);
+
+  const triLabel = (tri) => {
+    if (tri.advantage > 0) return `<span class="tri-up">▲ ${t('triAdv')}</span>`;
+    if (tri.advantage < 0) return `<span class="tri-down">▼ ${t('triDis')}</span>`;
+    return `<span class="tri-flat">${t('triNeutral')}</span>`;
+  };
+
+  document.getElementById('fc-title').textContent = t('forecastTitle');
+  document.querySelectorAll('.fc-lbl-dmg').forEach(el => (el.textContent = t('dmgLabel')));
+  document.querySelectorAll('.fc-lbl-hit').forEach(el => (el.textContent = t('hitLabel')));
+  document.querySelectorAll('.fc-lbl-crit').forEach(el => (el.textContent = t('critLabel')));
+
+  // Player column
+  document.getElementById('fc-p-mug').src = playerUnit.portrait;
+  document.getElementById('fc-p-name').textContent = pickText(playerUnit.name);
+  document.getElementById('fc-p-wep').textContent = `${pickText(playerUnit.weapon?.name)} (${playerUnit.weapon?.uses}/${playerUnit.weapon?.maxUses})`;
+  document.getElementById('fc-p-tri').innerHTML = triLabel(fc.attacker.triangle);
+  document.getElementById('fc-p-hp').textContent = `${fc.attacker.hp} → ${fc.attacker.projectedHp}`;
+  document.getElementById('fc-p-dmg').innerHTML =
+    `${fc.attacker.dmg}${fc.attacker.double ? `<span class="double-pill">×2</span>` : ''}`;
+  document.getElementById('fc-p-hit').textContent = `${fc.attacker.hit}%`;
+  document.getElementById('fc-p-crit').textContent = `${fc.attacker.crit}%`;
+
+  // Enemy column
+  document.getElementById('fc-e-mug').src = enemyUnit.portrait;
+  document.getElementById('fc-e-name').textContent = pickText(enemyUnit.name);
+  document.getElementById('fc-e-wep').textContent = `${pickText(enemyUnit.weapon?.name)} (${enemyUnit.weapon?.uses}/${enemyUnit.weapon?.maxUses})`;
+  document.getElementById('fc-e-tri').innerHTML = triLabel(fc.defender.triangle);
+  document.getElementById('fc-e-hp').textContent = `${fc.defender.hp} → ${fc.defender.projectedHp}`;
+  if (fc.defender.canCounter) {
+    document.getElementById('fc-e-dmg').innerHTML =
+      `${fc.defender.dmg}${fc.defender.double ? `<span class="double-pill">×2</span>` : ''}`;
+    document.getElementById('fc-e-hit').textContent = `${fc.defender.hit}%`;
+    document.getElementById('fc-e-crit').textContent = `${fc.defender.crit}%`;
+  } else {
+    document.getElementById('fc-e-dmg').textContent = t('noCounter');
+    document.getElementById('fc-e-hit').textContent = '--';
+    document.getElementById('fc-e-crit').textContent = '--';
+  }
+
+  document.getElementById('fc-confirm-btn').textContent = t('confirmAttack');
+  document.getElementById('fc-cancel-btn').textContent = t('cancelAttack');
+  document.getElementById('forecast-panel').classList.remove('hidden');
+  updateCursorHud();
+}
+
+function hideForecast() {
+  document.getElementById('forecast-panel').classList.add('hidden');
+  appState.pendingTarget = null;
+}
+
+// ==================== COMBAT EXECUTION (FULL CUT-IN OR FAST MAP) ====================
+async function executeCombatExchange(attacker, defender) {
+  appState.mode = 'busy';
+  hideForecast();
+  hideActionMenu();
+  appState.targetSet = null;
+
+  const aTerr = TERRAINS[appState.map.tiles[attacker.y][attacker.x]] || TERRAINS.plain;
+  const dTerr = TERRAINS[appState.map.tiles[defender.y][defender.x]] || TERRAINS.plain;
+  const dist = manhattan(attacker.x, attacker.y, defender.x, defender.y);
+
+  const result = resolveCombat(attacker, defender, aTerr, dTerr, dist);
+
+  if (appState.fullAnimations) {
+    const bgUrl = dTerr.battleBg || appState.mapDef.battleBg;
+    await battlePlayer.play({ attacker, defender, result, bgUrl });
+    applyCombatResult(attacker, defender, result);
+  } else {
+    await playFastMapCombat(attacker, defender, result);
+    applyCombatResult(attacker, defender, result);
+  }
+
+  // Handle retreats / defeats (no permadeath for player units!)
+  for (const u of [attacker, defender]) {
+    if (u.hp <= 0 && !u.retreated) {
+      u.retreated = true;
+      if (u.faction === 'player') {
+        appState.alliesRetreated++;
+        showToast(`${pickText(u.name)} ${t('retreatLog')}`, 3000);
+      } else {
+        appState.foesDefeated++;
+      }
+    }
+  }
+
+  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  updateBattleHud();
+}
+
+async function playFastMapCombat(attacker, defender, result) {
+  for (const ev of result.events) {
+    const actor = ev.side === 'attacker' ? attacker : defender;
+    const target = ev.side === 'attacker' ? defender : attacker;
+    const dx = Math.sign(target.x - actor.x) * 18;
+    const dy = Math.sign(target.y - actor.y) * 18;
+
+    sound.playSwingForWeapon(ev.weaponType);
+    renderer.unitAnimOverrides.set(actor.id, { x: actor.x, y: actor.y, offsetX: dx, offsetY: dy });
+    await sleep(110);
+
+    if (!ev.hit) {
+      sound.playSfx('miss', 0.5);
+      renderer.spawnFloatText(target.x, target.y, t('missText'), '#9ad0ff');
+    } else {
+      sound.playHitForWeapon(ev.weaponType, ev.crit, ev.noDamage);
+      const label = ev.crit ? `${t('critText')} -${ev.damage}` : (ev.noDamage ? t('noDmgText') : `-${ev.damage}`);
+      renderer.spawnFloatText(target.x, target.y, label, ev.crit ? '#ffe047' : '#ff7b82');
+      target.hp = ev.targetHpAfter;
+    }
+
+    renderer.unitAnimOverrides.delete(actor.id);
+    await sleep(240);
+    if (ev.targetDefeated) {
+      sound.playSfx('koFall', 0.55);
+      await sleep(160);
+      break;
+    }
+  }
+}
+
+function finishUnitTurn(unit) {
+  unit.acted = true;
+  appState.selectedUnit = null;
+  appState.originPos = null;
+  appState.moveRange = null;
+  appState.attackRange = null;
+  appState.previewPath = [];
+  appState.targetSet = null;
+  appState.pendingTarget = null;
+  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  appState.mode = 'idle';
+  updateBattleHud();
+
+  if (checkVictoryOrDefeat()) return;
+
+  // Auto-transition to Enemy Phase when every living player unit has acted
+  const readyAllies = getLivingUnits(appState.units).filter(u => u.faction === 'player' && !u.acted);
+  if (readyAllies.length === 0) {
+    setTimeout(() => {
+      if (appState.screen === 'battle' && appState.phase === 'player' && appState.mode === 'idle') {
+        startEnemyPhase();
+      }
+    }, 380);
+  }
+}
+
+// ==================== ENEMY PHASE & TURN CYCLE ====================
+async function startEnemyPhase() {
+  if (appState.mode === 'ended') return;
+  cancelSelectionToIdle();
+  appState.phase = 'enemy';
+  appState.mode = 'busy';
+  updateBattleHud();
+
+  await showPhaseBanner('enemy', appState.turn);
+  await applyGatehouseHealing('enemy');
+
+  const enemies = getLivingUnits(appState.units).filter(u => u.faction === 'enemy');
+  for (const enemy of enemies) {
+    if (appState.screen !== 'battle' || appState.mode === 'ended') return;
+    if (enemy.retreated || enemy.hp <= 0) continue;
+
+    renderer.focusTile(enemy.x, enemy.y, appState.map, false);
+    appState.cursor = { x: enemy.x, y: enemy.y };
+    updateCursorHud();
+    await sleep(220);
+
+    const decision = decideEnemyAction(enemy, appState.map, appState.units);
+
+    if (decision.path && decision.path.length > 1) {
+      await animateUnitAlongPath(enemy, decision.path);
+      appState.cursor = { x: enemy.x, y: enemy.y };
+      renderer.ensureTileVisible(enemy.x, enemy.y, appState.map);
+      await sleep(140);
+    }
+
+    if (decision.type === 'attack' && decision.target && decision.target.hp > 0 && !decision.target.retreated) {
+      await executeCombatExchange(enemy, decision.target);
+      if (checkVictoryOrDefeat()) return;
+      await sleep(220);
+    }
+    enemy.acted = true;
+  }
+
+  if (checkVictoryOrDefeat()) return;
+
+  // Begin Next Player Turn
+  appState.turn++;
+  if (checkTurnLimitAndSurvive()) return;
+
+  appState.phase = 'player';
+  for (const u of appState.units) u.acted = false;
+  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  updateBattleHud();
+
+  await showPhaseBanner('player', appState.turn);
+  await applyGatehouseHealing('player');
+
+  const firstReady = getLivingUnits(appState.units).find(u => u.faction === 'player');
+  if (firstReady) {
+    appState.cursor = { x: firstReady.x, y: firstReady.y };
+    renderer.focusTile(firstReady.x, firstReady.y, appState.map, false);
+  }
+  appState.mode = 'idle';
+  updateBattleHud();
+}
+
+async function applyGatehouseHealing(faction) {
+  const units = getLivingUnits(appState.units).filter(u => u.faction === faction && u.hp < u.maxHp);
+  for (const u of units) {
+    const terr = TERRAINS[appState.map.tiles[u.y][u.x]];
+    if (terr && terr.healPct > 0) {
+      const heal = Math.max(1, Math.round(u.maxHp * terr.healPct));
+      const gain = Math.min(u.maxHp - u.hp, heal);
+      u.hp += gain;
+      sound.uiHeal();
+      renderer.spawnFloatText(u.x, u.y, `+${gain} HP`, '#69f0ae');
+      showToast(`${pickText(u.name)} ${t('fortHealLog')} +${gain}`, 1800);
+      await sleep(340);
+    }
+  }
+}
+
+// ==================== VICTORY / DEFEAT EVALUATION ====================
+function checkTurnLimitAndSurvive() {
+  const def = appState.mapDef;
+  if (def.victoryType === 'survive_or_escape' && appState.turn > def.surviveTurns) {
+    triggerBattleEnd(true);
+    return true;
+  }
+  if (appState.turn > def.maxTurns) {
+    triggerBattleEnd(false);
+    return true;
+  }
+  return false;
+}
+
+function checkVictoryOrDefeat() {
+  const def = appState.mapDef;
+  const alivePlayers = getLivingUnits(appState.units).filter(u => u.faction === 'player');
+  const escapedPlayers = appState.units.filter(u => u.faction === 'player' && u.escaped);
+  const lead = appState.units.find(u => u.faction === 'player' && u.isLead);
+  const boss = appState.units.find(u => u.faction === 'enemy' && u.isBoss);
+  const aliveEnemies = getLivingUnits(appState.units).filter(u => u.faction === 'enemy');
+
+  // Defeat conditions first
+  if (def.protectLeadRelic && lead && lead.retreated) {
+    triggerBattleEnd(false);
+    return true;
+  }
+  if ((def.victoryType === 'escape_lead' || def.victoryType === 'survive_or_escape') && lead && lead.retreated) {
+    triggerBattleEnd(false);
+    return true;
+  }
+  if (alivePlayers.length === 0 && escapedPlayers.length === 0) {
+    triggerBattleEnd(false);
+    return true;
+  }
+
+  // Victory conditions
+  const bossDefeated = boss && boss.retreated;
+  const allEnemiesDefeated = aliveEnemies.length === 0;
+
+  if (def.victoryType === 'defeat_boss') {
+    if (bossDefeated || allEnemiesDefeated) {
+      triggerBattleEnd(true);
+      return true;
+    }
+  } else if (def.victoryType === 'boss_or_escape_all') {
+    const allRemainingEscaped = alivePlayers.length === 0 && escapedPlayers.length > 0;
+    if (bossDefeated || allEnemiesDefeated || allRemainingEscaped) {
+      triggerBattleEnd(true);
+      return true;
+    }
+  } else if (def.victoryType === 'escape_lead') {
+    if ((lead && lead.escaped) || allEnemiesDefeated) {
+      triggerBattleEnd(true);
+      return true;
+    }
+  } else if (def.victoryType === 'survive_or_escape') {
+    if ((lead && lead.escaped) || bossDefeated || allEnemiesDefeated) {
+      triggerBattleEnd(true);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function triggerBattleEnd(isVictory) {
+  appState.mode = 'ended';
+  hideActionMenu();
+  hideForecast();
+  hideDialogue();
+
+  if (isVictory && appState.mapDef) {
+    appState.clearedMaps.add(appState.mapDef.id);
+    sound.playSfx('levelUp', 0.65);
+  } else {
+    sound.playSfx('koFall', 0.55);
+  }
+
+  document.getElementById('res-crest').textContent = isVictory ? '☀' : '❖';
+  document.getElementById('res-title').textContent = isVictory ? t('victoryTitle') : t('defeatTitle');
+  const rewardNote = (isVictory && appState.mapDef.rewardText)
+    ? ` — ${pickText(appState.mapDef.rewardText)}`
+    : '';
+  document.getElementById('res-sub').textContent =
+    (isVictory ? t('victorySub') : t('defeatSub')) + rewardNote;
+  document.getElementById('res-metrics').innerHTML = `
+    <div class="res-metric-box"><span>${t('turnsUsed')}</span><strong>${appState.turn}</strong></div>
+    <div class="res-metric-box"><span>${t('foesDefeated')}</span><strong>${appState.foesDefeated}</strong></div>
+    <div class="res-metric-box"><span>${t('alliesRetreated')}</span><strong>${appState.alliesRetreated}</strong></div>
+  `;
+
+  const idx = SOUTH_GATE_MAPS.findIndex(m => m.id === appState.mapDef.id);
+  const nextMap = SOUTH_GATE_MAPS[idx + 1] || null;
+  const nextBtn = document.getElementById('res-next-btn');
+  if (isVictory && nextMap) {
+    nextBtn.textContent = `${t('nextStronghold')}: ${pickText(nextMap.shortName)}`;
+    nextBtn.classList.remove('hidden');
+    nextBtn.onclick = () => startBattle(nextMap.id);
+  } else {
+    nextBtn.classList.add('hidden');
+  }
+
+  document.getElementById('res-retry-btn').textContent = t('retryBattle');
+  document.getElementById('res-retry-btn').onclick = () => startBattle(appState.mapDef.id);
+  document.getElementById('res-town-btn').textContent = t('backToTown');
+  document.getElementById('res-town-btn').onclick = () => showTownScreen();
+
+  document.getElementById('result-modal').classList.remove('hidden');
+}
+
+// ==================== TILE CLICK & SMART ATTACK SHORTCUT ====================
+async function handleTileClick(tx, ty) {
+  sound.unlock();
+  hideDialogue();
+  if (appState.phase !== 'player' || appState.mode === 'busy' || appState.mode === 'ended') return;
+
+  const clickedUnit = getUnitAt(appState.units, tx, ty);
+
+  // If forecasting or selecting target, clicking a highlighted target selects/confirms it!
+  if (appState.mode === 'target_select' || appState.mode === 'forecast') {
+    const key = tileKey(tx, ty);
+    if (appState.targetSet && appState.targetSet.has(key) && clickedUnit) {
+      if (appState.pendingTarget && appState.pendingTarget.id === clickedUnit.id) {
+        const attacker = appState.selectedUnit;
+        await executeCombatExchange(attacker, clickedUnit);
+        if (appState.mode !== 'ended') finishUnitTurn(attacker);
+      } else {
+        sound.uiCursor();
+        openForecast(appState.selectedUnit, clickedUnit);
+      }
+    } else {
+      sound.uiCancel();
+      hideForecast();
+      appState.targetSet = null;
+      appState.mode = 'action_menu';
+      openActionMenu(appState.selectedUnit);
+    }
+    return;
+  }
+
+  if (appState.mode === 'action_menu') {
+    sound.uiCancel();
+    cancelSelectionToIdle();
+    return;
+  }
+
+  if (appState.mode === 'move_select' && appState.selectedUnit) {
+    const unit = appState.selectedUnit;
+    const key = tileKey(tx, ty);
+
+    // Clicking own tile -> open action menu right here
+    if (tx === unit.x && ty === unit.y) {
+      sound.uiSelect();
+      await moveUnitAndOpenMenu(unit, unit.x, unit.y, [{ x: unit.x, y: unit.y }]);
+      return;
+    }
+
+    // Direct click on a reachable enemy -> pick best stop tile & jump to Battle Forecast!
+    if (clickedUnit && clickedUnit.faction === 'enemy' && appState.attackRange?.has(key)) {
+      const stopTile = findBestAttackTileForTarget(unit, clickedUnit, appState.moveRange);
+      if (stopTile) {
+        const path = reconstructPath(appState.moveRange, stopTile.x, stopTile.y);
+        appState.mode = 'busy';
+        appState.moveRange = null;
+        appState.attackRange = null;
+        appState.previewPath = [];
+        await animateUnitAlongPath(unit, path);
+        const targets = getAttackableTargetsFrom(unit, unit.x, unit.y, appState.units);
+        appState.targetSet = new Set(targets.map(e => tileKey(e.x, e.y)));
+        openForecast(unit, clickedUnit);
+        return;
+      }
+    }
+
+    // Clicking a valid Blue stoppable tile -> move and open Action Menu
+    const node = appState.moveRange?.get(key);
+    if (node && node.canStop) {
+      const path = (appState.previewPath && appState.previewPath.length >= 2 &&
+        appState.previewPath[appState.previewPath.length - 1].x === tx &&
+        appState.previewPath[appState.previewPath.length - 1].y === ty)
+        ? appState.previewPath
+        : reconstructPath(appState.moveRange, tx, ty);
+      await moveUnitAndOpenMenu(unit, tx, ty, path);
+      return;
+    }
+
+    // Clicking another ready ally switches selection smoothly
+    if (clickedUnit && clickedUnit.faction === 'player' && !clickedUnit.acted) {
+      cancelSelectionToIdle();
+      selectPlayerUnit(clickedUnit);
+      return;
+    }
+
+    // Otherwise cancel selection
+    sound.uiCancel();
+    cancelSelectionToIdle();
+    return;
+  }
+
+  // Idle mode
+  if (clickedUnit && clickedUnit.faction === 'player' && !clickedUnit.acted) {
+    selectPlayerUnit(clickedUnit);
+  } else if (clickedUnit && clickedUnit.faction === 'enemy') {
+    // Clicking an enemy previews their individual threat range!
+    sound.uiCursor();
+    const { reachable, attackable } = computeMoveAndAttackRange(clickedUnit, appState.map, appState.units);
+    appState.moveRange = reachable;
+    appState.attackRange = attackable;
+    appState.selectedUnit = null;
+    appState.previewPath = [];
+    updateCursorHud();
+  } else {
+    appState.moveRange = null;
+    appState.attackRange = null;
+    updateCursorHud();
+  }
+}
+
+function findBestAttackTileForTarget(unit, enemy, reachable) {
+  const minR = unit.weapon?.minRange ?? 1;
+  const maxR = unit.weapon?.maxRange ?? 1;
+  let best = null;
+  let bestScore = -Infinity;
+
+  for (const node of reachable.values()) {
+    if (!node.canStop) continue;
+    const dist = manhattan(node.x, node.y, enemy.x, enemy.y);
+    if (dist < minR || dist > maxR) continue;
+    const terr = TERRAINS[appState.map.tiles[node.y][node.x]] || TERRAINS.plain;
+    // Prefer terrain defense/avoid, and lower movement cost as tiebreaker
+    const score = terr.def * 4 + terr.avo * 0.25 - node.cost * 0.6;
+    if (score > bestScore) {
+      bestScore = score;
+      best = node;
+    }
+  }
+  return best;
+}
+
+// ==================== INPUT BINDINGS (MOUSE, DRAG, WHEEL, KEYBOARD) ====================
+let isDragging = false;
+let dragMoved = false;
+let dragStart = { x: 0, y: 0 };
+
+canvas.addEventListener('mousedown', (e) => {
+  if (appState.screen !== 'battle') return;
+  sound.unlock();
+  if (e.button === 0) {
+    isDragging = true;
+    dragMoved = false;
+    dragStart = { x: e.clientX, y: e.clientY };
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (appState.screen !== 'battle' || !appState.map) return;
+
+  if (isDragging) {
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    if (Math.abs(dx) > 5 || Math.abs(dy) > 5) dragMoved = true;
+    if (dragMoved) {
+      renderer.panBy(dx, dy, appState.map);
+      dragStart = { x: e.clientX, y: e.clientY };
+      return;
+    }
+  }
+
+  if (appState.mode === 'busy' || appState.mode === 'ended' || appState.mode === 'action_menu') return;
+
+  const tile = renderer.screenToTile(e.clientX, e.clientY, appState.map);
+  if (!tile) return;
+
+  if (tile.x !== appState.cursor.x || tile.y !== appState.cursor.y) {
+    appState.cursor = tile;
+    if (appState.mode === 'move_select' && appState.selectedUnit && appState.moveRange) {
+      appState.previewPath = updatePreviewPath(
+        appState.selectedUnit,
+        appState.moveRange,
+        tile.x,
+        tile.y,
+        appState.previewPath,
+        appState.map,
+        appState.units
+      );
+    }
+    updateCursorHud();
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (!isDragging) return;
+  isDragging = false;
+  if (!dragMoved && e.button === 0 && appState.screen === 'battle') {
+    const tile = renderer.screenToTile(e.clientX, e.clientY, appState.map);
+    if (tile) handleTileClick(tile.x, tile.y);
+  }
+});
+
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (appState.screen !== 'battle') return;
+  if (appState.mode === 'forecast' || appState.mode === 'target_select') {
+    sound.uiCancel();
+    hideForecast();
+    appState.targetSet = null;
+    appState.mode = 'action_menu';
+    openActionMenu(appState.selectedUnit);
+    return;
+  }
+  if (appState.mode === 'action_menu' || appState.mode === 'move_select') {
+    sound.uiCancel();
+    cancelSelectionToIdle();
+    return;
+  }
+  const tile = renderer.screenToTile(e.clientX, e.clientY, appState.map);
+  if (tile) {
+    const u = getUnitAt(appState.units, tile.x, tile.y);
+    if (u) openUnitModal(u);
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (appState.screen !== 'battle' || !appState.map) return;
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.1 : -0.1;
+  renderer.zoomAt(delta, e.clientX, e.clientY, appState.map);
+}, { passive: false });
+
+window.addEventListener('keydown', async (e) => {
+  if (appState.screen !== 'battle') return;
+  const unitModal = document.getElementById('unit-modal');
+  if (!unitModal.classList.contains('hidden')) {
+    if (e.key === 'Escape' || e.key === 'x' || e.key === 'X') {
+      unitModal.classList.add('hidden');
+      sound.uiCancel();
+    }
+    return;
+  }
+
+  if (battlePlayer.running) {
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z') {
+      battlePlayer.fastForward = true;
+    }
+    return;
+  }
+
+  hideDialogue();
+  if (appState.phase !== 'player' || appState.mode === 'busy' || appState.mode === 'ended') return;
+
+  const key = e.key;
+  let dx = 0;
+  let dy = 0;
+  if (key === 'ArrowUp' || key === 'w' || key === 'W') dy = -1;
+  else if (key === 'ArrowDown' || key === 's' || key === 'S') dy = 1;
+  else if (key === 'ArrowLeft' || key === 'a' || key === 'A') dx = -1;
+  else if (key === 'ArrowRight' || key === 'd' || key === 'D') dx = 1;
+
+  if (dx !== 0 || dy !== 0) {
+    e.preventDefault();
+    const nx = Math.max(0, Math.min(appState.map.cols - 1, appState.cursor.x + dx));
+    const ny = Math.max(0, Math.min(appState.map.rows - 1, appState.cursor.y + dy));
+    if (nx !== appState.cursor.x || ny !== appState.cursor.y) {
+      appState.cursor = { x: nx, y: ny };
+      sound.uiCursor();
+      renderer.ensureTileVisible(nx, ny, appState.map);
+      if (appState.mode === 'move_select' && appState.selectedUnit && appState.moveRange) {
+        appState.previewPath = updatePreviewPath(
+          appState.selectedUnit,
+          appState.moveRange,
+          nx,
+          ny,
+          appState.previewPath,
+          appState.map,
+          appState.units
+        );
+      }
+      updateCursorHud();
+    }
+    return;
+  }
+
+  if (key === 'Enter' || key === 'z' || key === 'Z') {
+    e.preventDefault();
+    if (appState.mode === 'forecast' && appState.selectedUnit && appState.pendingTarget) {
+      const attacker = appState.selectedUnit;
+      const target = appState.pendingTarget;
+      await executeCombatExchange(attacker, target);
+      if (appState.mode !== 'ended') finishUnitTurn(attacker);
+    } else {
+      handleTileClick(appState.cursor.x, appState.cursor.y);
+    }
+  } else if (key === 'Escape' || key === 'x' || key === 'X') {
+    e.preventDefault();
+    if (appState.mode === 'forecast' || appState.mode === 'target_select') {
+      sound.uiCancel();
+      hideForecast();
+      appState.targetSet = null;
+      appState.mode = 'action_menu';
+      openActionMenu(appState.selectedUnit);
+    } else if (appState.mode === 'action_menu' || appState.mode === 'move_select') {
+      sound.uiCancel();
+      cancelSelectionToIdle();
+    }
+  } else if (key === 'e' || key === 'E') {
+    appState.showDangerZone = !appState.showDangerZone;
+    sound.uiCursor();
+    updateBattleHud();
+  } else if (key === 'i' || key === 'I') {
+    const u = getUnitAt(appState.units, appState.cursor.x, appState.cursor.y) || appState.selectedUnit;
+    if (u) openUnitModal(u);
+  } else if (key === 'Tab') {
+    e.preventDefault();
+    const ready = getLivingUnits(appState.units).filter(u => u.faction === 'player' && !u.acted);
+    if (ready.length > 0) {
+      const curIdx = ready.findIndex(u => u.x === appState.cursor.x && u.y === appState.cursor.y);
+      const next = ready[(curIdx + 1) % ready.length];
+      appState.cursor = { x: next.x, y: next.y };
+      renderer.focusTile(next.x, next.y, appState.map, false);
+      sound.uiCursor();
+      updateCursorHud();
+    }
+  }
+});
+
+// ==================== BUTTON WIRING ====================
+document.getElementById('hub-lang-btn').addEventListener('click', () => {
+  toggleLang();
+  renderTownHub();
+});
+
+document.getElementById('hub-mute-btn').addEventListener('click', () => {
+  sound.unlock();
+  sound.toggleMute();
+  renderTownHub();
+});
+
+const hubBackSouth = document.getElementById('hub-back-south-btn');
+if (hubBackSouth) {
+  hubBackSouth.addEventListener('click', () => {
+    sound.unlock();
+    sound.uiCancel();
+    exitToSouthGateMap();
+  });
+}
+
+document.getElementById('btn-lang').addEventListener('click', () => {
+  toggleLang();
+  updateBattleHud();
+  if (appState.mode === 'forecast' && appState.selectedUnit && appState.pendingTarget) {
+    openForecast(appState.selectedUnit, appState.pendingTarget);
+  } else if (appState.mode === 'action_menu' && appState.selectedUnit) {
+    openActionMenu(appState.selectedUnit);
+  }
+});
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+  sound.unlock();
+  sound.toggleMute();
+  updateBattleHud();
+});
+
+document.getElementById('btn-anim').addEventListener('click', () => {
+  appState.fullAnimations = !appState.fullAnimations;
+  sound.uiCursor();
+  updateBattleHud();
+});
+
+document.getElementById('btn-danger').addEventListener('click', () => {
+  appState.showDangerZone = !appState.showDangerZone;
+  sound.uiCursor();
+  updateBattleHud();
+});
+
+document.getElementById('btn-end-turn').addEventListener('click', () => {
+  if (appState.phase === 'player' && appState.mode !== 'busy' && appState.mode !== 'ended') {
+    sound.uiSelect();
+    startEnemyPhase();
+  }
+});
+
+document.getElementById('btn-back-town').addEventListener('click', () => {
+  sound.uiCancel();
+  showTownScreen();
+});
+
+document.getElementById('fc-confirm-btn').addEventListener('click', async () => {
+  if (appState.mode !== 'forecast' || !appState.selectedUnit || !appState.pendingTarget) return;
+  const attacker = appState.selectedUnit;
+  const target = appState.pendingTarget;
+  await executeCombatExchange(attacker, target);
+  if (appState.mode !== 'ended') finishUnitTurn(attacker);
+});
+
+document.getElementById('fc-cancel-btn').addEventListener('click', () => {
+  sound.uiCancel();
+  hideForecast();
+  appState.targetSet = null;
+  appState.mode = 'action_menu';
+  openActionMenu(appState.selectedUnit);
+});
+
+document.getElementById('dialogue-banner').addEventListener('click', () => {
+  sound.uiCursor();
+  hideDialogue();
+});
+
+document.getElementById('um-close-btn').addEventListener('click', () => {
+  sound.uiCancel();
+  document.getElementById('unit-modal').classList.add('hidden');
+});
+
+document.getElementById('unit-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'unit-modal') {
+    document.getElementById('unit-modal').classList.add('hidden');
+  }
+});
+
+// ==================== MAIN RENDER LOOP ====================
+function frame(timeMs) {
+  if (appState.screen === 'battle' && appState.map) {
+    renderer.render(appState, timeMs);
+  }
+  requestAnimationFrame(frame);
+}
+
+renderTownHub();
+requestAnimationFrame(frame);
+listenForGameParty(applyGameParty);
+applyGameParty(readSavedGameParty());

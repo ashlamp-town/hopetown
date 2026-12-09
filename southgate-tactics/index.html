@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>希望镇 / Hope Town — 战旗 Tactics</title>
+  <link rel="stylesheet" href="css/tactics.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== HOPE TOWN HUB SCREEN ==================== -->
+    <section id="town-screen" class="screen">
+      <div class="town-backdrop"></div>
+      <div class="town-vignette"></div>
+
+      <header class="town-header fe-panel">
+        <div class="town-brand">
+          <div class="brand-crest">☀</div>
+          <div>
+            <h1 id="hub-title">希望镇</h1>
+            <p id="hub-subtitle" class="brand-sub">战旗</p>
+          </div>
+        </div>
+        <div class="town-controls">
+          <button id="hub-mute-btn" class="fe-btn fe-btn-sm">音效: 开</button>
+          <button id="hub-lang-btn" class="fe-btn fe-btn-sm fe-btn-gold">EN</button>
+          <button id="hub-back-south-btn" class="fe-btn fe-btn-sm fe-btn-red">返回南门</button>
+        </div>
+      </header>
+
+      <main class="town-body">
+        <div class="south-panel fe-panel">
+          <div class="south-header">
+            <h2 id="south-title"></h2>
+          </div>
+          <div id="nft-wallet-bar" class="nft-wallet-bar"></div>
+          <div id="south-cards" class="south-grid"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== TACTICS BATTLEFIELD SCREEN ==================== -->
+    <section id="battle-screen" class="screen hidden">
+      <!-- Top GBA Status Bar -->
+      <header class="battle-topbar fe-panel">
+        <div class="topbar-left">
+          <span id="hud-phase-pill" class="phase-pill player">我方阶段</span>
+          <span id="hud-turn" class="turn-badge">回合 1 / 14</span>
+          <span id="hud-map-name" class="map-title-chip">山口劫道</span>
+        </div>
+        <div class="topbar-center" id="hud-objective-chip" title="">
+          <span class="obj-label" id="hud-obj-label">胜利条件</span>
+          <span class="obj-text" id="hud-obj-text"></span>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-danger" class="fe-btn fe-btn-xs">敌军威胁</button>
+          <button id="btn-anim" class="fe-btn fe-btn-xs">演出: 完整</button>
+          <button id="btn-mute" class="fe-btn fe-btn-xs">音效: 开</button>
+          <button id="btn-lang" class="fe-btn fe-btn-xs">EN</button>
+          <button id="btn-end-turn" class="fe-btn fe-btn-xs fe-btn-gold">结束回合</button>
+          <button id="btn-back-town" class="fe-btn fe-btn-xs fe-btn-red">返回希望镇</button>
+        </div>
+      </header>
+
+      <!-- Main Map Viewport -->
+      <div id="map-viewport" class="map-viewport">
+        <canvas id="map-canvas"></canvas>
+
+        <!-- Floating Bottom-Left: Hovered/Selected Unit Mini-Card -->
+        <aside id="unit-hud" class="fe-panel unit-hud hidden">
+          <div class="unit-hud-portrait-wrap">
+            <img id="uh-portrait" src="" alt="" />
+            <span id="uh-lv" class="uh-lv">Lv.3</span>
+          </div>
+          <div class="unit-hud-body">
+            <div class="uh-row-top">
+              <strong id="uh-name"></strong>
+              <span id="uh-faction" class="uh-faction-pill"></span>
+            </div>
+            <div class="uh-row-sub">
+              <span id="uh-class"></span>
+              <span id="uh-badges" class="uh-badges"></span>
+            </div>
+            <div class="uh-hp-row">
+              <span class="uh-hp-label">HP</span>
+              <div class="uh-hp-track"><div id="uh-hp-fill" class="uh-hp-fill"></div></div>
+              <span id="uh-hp-num" class="uh-hp-num">24/24</span>
+            </div>
+            <div class="uh-weapon-row">
+              <span id="uh-weapon"></span>
+              <button id="uh-inspect-btn" class="fe-btn fe-btn-micro">详情</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Floating Bottom-Right: Terrain Box -->
+        <aside id="terrain-hud" class="fe-panel terrain-hud">
+          <div class="terrain-head">
+            <strong id="th-name">平地</strong>
+            <span id="th-coords" class="th-coords">(0, 0)</span>
+          </div>
+          <div class="terrain-stats">
+            <div><span id="th-def-label">防御</span> <strong id="th-def">0</strong></div>
+            <div><span id="th-avo-label">回避</span> <strong id="th-avo">0</strong></div>
+            <div><span id="th-mov-label">移动</span> <strong id="th-mov">1</strong></div>
+          </div>
+        </aside>
+
+        <!-- Floating Action Command Menu -->
+        <div id="action-menu" class="fe-panel action-menu hidden">
+          <div id="action-menu-list" class="action-menu-list"></div>
+        </div>
+
+        <!-- Iconic GBA Battle Forecast Card -->
+        <div id="forecast-panel" class="fe-panel forecast-panel hidden">
+          <div class="forecast-title" id="fc-title">战前预测</div>
+          <div class="forecast-columns">
+            <div class="fc-side fc-player">
+              <div class="fc-head">
+                <img id="fc-p-mug" src="" alt="" />
+                <div>
+                  <strong id="fc-p-name"></strong>
+                  <div id="fc-p-wep" class="fc-wep"></div>
+                  <div id="fc-p-tri" class="fc-tri"></div>
+                </div>
+              </div>
+              <div class="fc-grid">
+                <div class="fc-row"><span>HP</span><strong id="fc-p-hp"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-dmg">威力</span><strong id="fc-p-dmg"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-hit">命中</span><strong id="fc-p-hit"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-crit">必杀</span><strong id="fc-p-crit"></strong></div>
+              </div>
+            </div>
+
+            <div class="fc-vs">VS</div>
+
+            <div class="fc-side fc-enemy">
+              <div class="fc-head">
+                <img id="fc-e-mug" src="" alt="" />
+                <div>
+                  <strong id="fc-e-name"></strong>
+                  <div id="fc-e-wep" class="fc-wep"></div>
+                  <div id="fc-e-tri" class="fc-tri"></div>
+                </div>
+              </div>
+              <div class="fc-grid">
+                <div class="fc-row"><span>HP</span><strong id="fc-e-hp"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-dmg">威力</span><strong id="fc-e-dmg"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-hit">命中</span><strong id="fc-e-hit"></strong></div>
+                <div class="fc-row"><span class="fc-lbl-crit">必杀</span><strong id="fc-e-crit"></strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="forecast-actions">
+            <button id="fc-confirm-btn" class="fe-btn fe-btn-gold">确认交战</button>
+            <button id="fc-cancel-btn" class="fe-btn">取消</button>
+          </div>
+        </div>
+
+        <!-- Opening Dialogue Box -->
+        <div id="dialogue-banner" class="fe-panel dialogue-banner hidden">
+          <img id="dlg-mug" src="" alt="" />
+          <div class="dlg-content">
+            <strong id="dlg-speaker"></strong>
+            <p id="dlg-text"></p>
+          </div>
+          <span class="dlg-next">▼</span>
+        </div>
+
+        <!-- Combat Log Toast -->
+        <div id="toast-bar" class="toast-bar hidden"></div>
+
+        <!-- Phase Transition Ribbon -->
+        <div id="phase-banner" class="phase-banner hidden">
+          <div class="phase-ribbon">
+            <span id="phase-banner-main"></span>
+            <small id="phase-banner-sub"></small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subtle Bottom Control Hint Bar -->
+      <footer class="battle-footer">
+        <span id="hud-controls-hint"></span>
+      </footer>
+
+      <!-- ==================== GBA SIDE-VIEW BATTLE CUT-IN OVERLAY ==================== -->
+      <div id="battle-overlay" class="battle-overlay hidden">
+        <div class="battle-stage-frame">
+          <canvas id="battle-canvas"></canvas>
+
+          <div class="bs-hud-bar">
+            <div class="bs-plate bs-left">
+              <div class="bs-plate-top">
+                <strong id="bs-left-name"></strong>
+                <span id="bs-left-weapon" class="bs-wep"></span>
+              </div>
+              <div id="bs-left-stats" class="bs-stats"></div>
+              <div class="bs-hp-wrap">
+                <span class="bs-hp-lbl">HP</span>
+                <div class="bs-hp-track"><div id="bs-left-hp-bar" class="bs-hp-bar enemy"></div></div>
+                <span id="bs-left-hp-num" class="bs-hp-num"></span>
+              </div>
+            </div>
+
+            <div class="bs-plate bs-right">
+              <div class="bs-plate-top">
+                <strong id="bs-right-name"></strong>
+                <span id="bs-right-weapon" class="bs-wep"></span>
+              </div>
+              <div id="bs-right-stats" class="bs-stats"></div>
+              <div class="bs-hp-wrap">
+                <span class="bs-hp-lbl">HP</span>
+                <div class="bs-hp-track"><div id="bs-right-hp-bar" class="bs-hp-bar player"></div></div>
+                <span id="bs-right-hp-num" class="bs-hp-num"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== UNIT INSPECTION SHEET MODAL ==================== -->
+      <div id="unit-modal" class="modal-backdrop hidden">
+        <div class="fe-panel unit-modal-card">
+          <div class="um-header">
+            <div class="um-title-wrap">
+              <img id="um-portrait" src="" alt="" />
+              <div>
+                <h3 id="um-name"></h3>
+                <div id="um-sub" class="um-sub"></div>
+                <div id="um-hp-line" class="um-hp-line"></div>
+              </div>
+            </div>
+            <button id="um-close-btn" class="fe-btn fe-btn-xs">✕</button>
+          </div>
+          <div id="um-stats-grid" class="um-stats-grid"></div>
+          <div id="um-weapon-box" class="um-weapon-box"></div>
+          <div id="um-trait-box" class="um-trait-box hidden"></div>
+          <div id="um-lore-box" class="um-lore-box hidden"></div>
+        </div>
+      </div>
+
+      <!-- ==================== VICTORY / DEFEAT RESULT MODAL ==================== -->
+      <div id="result-modal" class="modal-backdrop hidden">
+        <div class="fe-panel result-card">
+          <div id="res-crest" class="res-crest">✦</div>
+          <h2 id="res-title"></h2>
+          <p id="res-sub"></p>
+          <div id="res-metrics" class="res-metrics"></div>
+          <div class="res-actions">
+            <button id="res-next-btn" class="fe-btn fe-btn-gold"></button>
+            <button id="res-retry-btn" class="fe-btn"></button>
+            <button id="res-town-btn" class="fe-btn"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
