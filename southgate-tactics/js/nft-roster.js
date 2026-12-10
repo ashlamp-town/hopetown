@@ -38,6 +38,57 @@ function classKeyOfUnit(unit) {
   return templateIdForClass(key) ? key : null;
 }
 
+function finite(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return null;
+}
+
+/** Remaining uses of the NFT's equipped weapon (main game keeps them in weaponUses[weaponId]). */
+function equippedUsesOf(unit) {
+  const direct = finite(unit.equippedUses);
+  if (direct != null) return direct;
+  const asNumber = finite(unit.weaponUses);
+  if (asNumber != null) return asNumber;
+  if (unit.weaponUses && typeof unit.weaponUses === 'object' && unit.weaponId) {
+    const mapped = finite(unit.weaponUses[unit.weaponId]);
+    if (mapped != null) return mapped;
+  }
+  return null;
+}
+
+/** The NFT's own data: level, promoted, stats, HP, equipped weapon and small backpack. */
+function nftOwnData(unit) {
+  const u = unit && typeof unit === 'object' ? unit : {};
+  const equipped = u.equipped && typeof u.equipped === 'object' ? u.equipped : null;
+  const weaponId = typeof u.weaponId === 'string' && u.weaponId
+    ? u.weaponId
+    : (equipped && typeof equipped.id === 'string' ? equipped.id : null);
+  let uses = equippedUsesOf(u);
+  if (uses == null && equipped) uses = finite(equipped.uses);
+  const rawPack = Array.isArray(u.pack) ? u.pack : [];
+  const pack = [];
+  rawPack.forEach(row => {
+    if (!row || typeof row !== 'object' || typeof row.id !== 'string') return;
+    if (row.type && row.type !== 'weapon') return;
+    pack.push({ id: row.id, uses: finite(row.uses) });
+  });
+  return {
+    level: finite(u.level),
+    promoted: !!u.promoted,
+    maxHp: finite(u.maxHp),
+    hp: finite(u.hp),
+    str: finite(u.str),
+    skill: finite(u.skill),
+    spd: finite(u.spd),
+    luck: finite(u.luck),
+    def: finite(u.def),
+    weaponId,
+    weaponUses: uses,
+    pack
+  };
+}
+
 function unitTokenId(unit, fallbackKey) {
   return normalizeTokenId(unit && (unit.chainTokenId || unit.tokenId || unit.nftId)) || normalizeTokenId(fallbackKey);
 }
@@ -55,7 +106,7 @@ export function rosterFromGameSave(save) {
     const classKey = classKeyOfUnit(unit);
     if (!classKey) return;
     seen.add(key);
-    out.push({ tokenId: key, classKey, staked: true });
+    out.push({ tokenId: key, classKey, staked: true, ...nftOwnData(unit) });
   });
   return out;
 }
@@ -69,7 +120,7 @@ export function rosterFromMessage(data) {
     const classKey = classKeyOfUnit(unit);
     if (!tokenId || !classKey || seen.has(tokenId)) return;
     seen.add(tokenId);
-    out.push({ tokenId, classKey, staked: true });
+    out.push({ tokenId, classKey, staked: true, ...nftOwnData(unit) });
   });
   return out;
 }

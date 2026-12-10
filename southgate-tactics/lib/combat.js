@@ -74,7 +74,8 @@ export function getWeaponTriangle(attackerWeapon, defenderWeapon) {
  */
 export function getEffectiveStats(unit) {
   const base = unit.stats || unit;
-  const promo = unit.promoted ? (PROMOTION_BONUSES[unit.classId] || {}) : {};
+  // promotionBakedIn: stats came from the main-game NFT, which already includes its promotion bonus.
+  const promo = unit.promoted && !unit.promotionBakedIn ? (PROMOTION_BONUSES[unit.classId] || {}) : {};
   const trait = unit.traitBonus || {};
 
   return {
@@ -84,7 +85,8 @@ export function getEffectiveStats(unit) {
     spd: (base.spd || 0) + (promo.spd || 0) + (trait.spd || 0),
     lck: (base.lck || 0) + (trait.lck || 0),
     def: (base.def || 0) + (promo.def || 0) + (trait.def || 0),
-    con: (base.con || 7) + (promo.con || 0),
+    // ?? keeps an explicit con 0 (NFT units from the main game, which has no constitution).
+    con: (base.con ?? 7) + (promo.con || 0),
     mov: (unit.mov || base.mov || 5) + (promo.mov || 0) + (trait.mov || 0),
     asBonus: trait.asBonus || 0,
     critBonus: (promo.critBonus || 0) + (trait.critBonus || 0)
@@ -143,7 +145,9 @@ function calcSideMetrics(actor, target, actorTerrain, targetTerrain, distance) {
 
   // Optional weapon effectiveness vs class (e.g. armor-slayer / horseslayer)
   const effectiveBonus = Array.isArray(aWeapon.effectiveVs) && aWeapon.effectiveVs.includes(target.classId);
-  const weaponMt = aWeapon.mt * (effectiveBonus ? 2 : 1);
+  // Tactics-native weapons double Mt when effective; weapons from the main-game catalog triple it (main-game rule).
+  const effectiveMult = aWeapon.effectiveMult || 2;
+  const weaponMt = aWeapon.mt * (effectiveBonus ? effectiveMult : 1);
 
   const atkPower = aStats.str + weaponMt + tri.mtMod;
   const defMitigation = tStats.def + (targetTerrain?.def || 0);

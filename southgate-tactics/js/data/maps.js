@@ -3,7 +3,7 @@
  *
  * - 南门据点一 · 石门哨所 (原地下城一): 山贼占据，骑士型匪首随机铁器，胜利掉铜武器
  * - 南门据点二 · 王国边防营 (原地下城二): 王国军驻守，钢斧战士型营将，胜利掉银武器（有机会掉转职书）
- * - 南门据点三 · 摄政亲卫关隘 (原地下城三): 摄政亲卫把守，仅已转职同伴可挑战，胜利随机必杀或特效兵器
+ * - 南门据点三 · 摄政亲卫关隘 (原地下城三): 摄政亲卫把守，全体同伴均可挑战
  *
  * Grid codes:
  *   . = Plain (平地)       = = Road (土路)        F = Forest (树林)
@@ -168,8 +168,8 @@ export const SOUTH_GATE_MAPS = [
     shortName: { zh: '摄政亲卫关隘', en: "Regent's Guard Pass" },
     factionBadge: { zh: '摄政亲卫把守', en: "Regent's Guard" },
     locationDesc: {
-      zh: '维克托公爵亲卫扼守的南门石桥险关，仅对已转职同伴开放（本场出战同伴自动启用转职加成）。',
-      en: "Duke Victor's elite guard pass beyond the stone bridge. Restricted to promoted companions (promotion bonuses active)."
+      zh: '维克托公爵亲卫扼守的南门石桥险关。全体同伴均可挑战。',
+      en: "Duke Victor's elite guard pass beyond the stone bridge. Open to all companions."
     },
     objectiveText: {
       zh: '击破「亲卫百夫长·卡尔文」',
@@ -184,18 +184,18 @@ export const SOUTH_GATE_MAPS = [
       en: 'Clear Reward: Random Killer or Special-Effect Weapon'
     },
     requirementText: {
-      zh: '仅已转职同伴可挑战（已启用转职加成）',
-      en: 'Promoted companions only (Promotion Bonus Active)'
+      zh: '全体同伴均可讨伐',
+      en: 'Open to all companions'
     },
     victoryType: 'defeat_boss',
-    requiresPromoted: true,
+    requiresPromoted: false,
     maxTurns: 15,
     battleBg: 'assets/ui/battle-bg-bridge.webp',
     leadChoices: ['leo', 'sylvie', 'marta', 'theodore', 'nicole', 'barton'],
     defaultLead: 'barton',
     openingLine: {
-      zh: '「石桥对面就是维克托公爵的摄政亲卫关隘！唯有转职精锐方能破关，稳扎稳打推进！」',
-      en: '"Duke Victor’s Regent Guard holds the stone pass ahead. Only promoted veterans can breach this line — advance carefully!"'
+      zh: '「石桥对面就是维克托公爵的摄政亲卫关隘！稳扎稳打推进！」',
+      en: '"Duke Victor’s Regent Guard holds the stone pass ahead. Advance carefully!"'
     },
     // 18 cols x 12 rows
     grid: [

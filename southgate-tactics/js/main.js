@@ -19,6 +19,18 @@ import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js';
 import { getMoveCost, TERRAINS } from './data/terrains.js';
 import { createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js';
 import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js';
+import {
+  applyNftToUnit,
+  buildLoadout,
+  equipLoadoutEntry,
+  groupRosterByClass,
+  mainGameWeapon,
+  nftCanUseWeapon,
+  nftDeployBlock,
+  nftEquippedEntry,
+  nftPackEntries,
+  syncActiveLoadoutUses
+} from './nft-loadout.js';
 import { parseMapGrid, SOUTH_GATE_MAPS } from './data/maps.js';
 import {
   computeEnemyDangerZone,
@@ -54,6 +66,8 @@ const appState = {
     status: 'disconnected', // disconnected | loading | ready | noWallet | error
     list: []
   },
+  // Deployment-screen weapon choice per NFT (loadout key). Tactics session only; never written back.
+  nftEquipChoice: {},
   fullAnimations: true,
 
   // Active Battle State
@@ -116,10 +130,18 @@ function ownedNftIds() {
   return new Set((appState.nftWallet.list || []).map(n => n.tokenId));
 }
 
+function nftByTokenId(tokenId) {
+  return (appState.nftWallet.list || []).find(n => n.tokenId === tokenId) || null;
+}
+
 function selectedNftIds(mapId) {
   const owned = ownedNftIds();
+  const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
   const cur = appState.selectedSquads[mapId] || [];
-  return cur.filter(id => owned.has(id)).slice(0, 6);
+  return cur
+    .filter(id => owned.has(id))
+    .filter(id => !nftDeployBlock(nftByTokenId(id), mapDef))
+    .slice(0, 6);
 }
 
 function renderNftWalletBar() {
@@ -143,6 +165,89 @@ function exitToSouthGateMap() {
   showTownScreen();
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function weaponLabel(id) {
+  const base = mainGameWeapon(id);
+  return base ? pickText(base.name) : t('nftUnequipped');
+}
+
+/** Loadout key chosen on the deployment screen for this NFT (defaults to its equipped weapon). */
+function chosenLoadoutKey(nft) {
+  const loadout = buildLoadout(nft);
+  const chosen = appState.nftEquipChoice[nft.tokenId];
+  if (chosen && loadout.some(e => e.key === chosen && (e.source === 'equipped' || nftCanUseWeapon(nft.classKey, !!nft.promoted, e.id)))) {
+    return chosen;
+  }
+  const equipped = loadout.find(e => e.source === 'equipped');
+  return equipped ? equipped.key : null;
+}
+
+function loadoutEntryText(entry) {
+  return `${weaponLabel(entry.id)} ${entry.uses}/${entry.maxUses}`;
+}
+
+function renderNftCard(nft, mapDef, squad) {
+  const templateId = templateIdForClass(nft.classKey);
+  const h = HERO_TEMPLATES[templateId];
+  const portrait = h ? h.portrait : '';
+  const block = nftDeployBlock(nft, mapDef);
+  const active = squad.includes(nft.tokenId);
+  const loadout = buildLoadout(nft);
+  const activeKey = chosenLoadoutKey(nft);
+  const activeEntry = loadout.find(e => e.key === activeKey) || null;
+  const pack = nftPackEntries(nft);
+  const equipped = nftEquippedEntry(nft);
+  const blockTag = block === 'downed'
+    ? `<span class="nft-block-tag downed">${t('nftDowned')}</span>`
+    : (block === 'unpromoted' ? `<span class="nft-block-tag unpromoted">${t('nftNotPromoted')}</span>` : '');
+  const promoTag = nft.promoted ? `<span class="nft-promo-tag">✦ ${t('promotedBadge')}</span>` : '';
+  const lv = nft.level != null ? `${t('lvShort')}.${nft.level}` : '';
+  const hpText = nft.maxHp != null ? `HP ${nft.hp != null ? Math.max(0, nft.hp) : nft.maxHp}/${nft.maxHp}` : '';
+  const equipList = pack.length > 0
+    ? `<div class="nft-equip-list">
+        <span class="nft-equip-title">${t('nftEquipForBattle')}</span>
+        ${loadout.map(entry => {
+          const usable = entry.source === 'equipped' || nftCanUseWeapon(nft.classKey, !!nft.promoted, entry.id);
+          const isActive = entry.key === activeKey;
+          const src = entry.source === 'equipped' ? t('nftEquippedTag') : t('nftPackTag');
+          return `<button type="button" class="nft-equip-btn ${isActive ? 'active' : ''}" data-nft="${escapeHtml(nft.tokenId)}" data-loadout="${entry.key}" ${usable ? '' : 'disabled'} title="${usable ? '' : escapeHtml(t('nftWeaponLocked'))}">
+            <span class="nft-equip-src">${src}</span> ${escapeHtml(weaponLabel(entry.id))} <small>${entry.uses}/${entry.maxUses}</small>${usable ? '' : ` <small class="nft-locked">${t('nftWeaponLocked')}</small>`}
+          </button>`;
+        }).join('')}
+      </div>`
+    : '';
+  return `<div class="nft-card-wrap ${active ? 'selected' : ''} ${block ? 'blocked' : ''}">
+    <button type="button" class="nft-card ${active ? 'selected' : ''}" data-map="${mapDef.id}" data-nft="${escapeHtml(nft.tokenId)}" ${block && !active ? 'aria-disabled="true"' : ''}>
+      <img src="${portrait}" alt="" />
+      <span class="nft-card-title">#${escapeHtml(nft.tokenId)} <small>${lv}</small></span>
+      <span class="nft-card-line">${promoTag}${blockTag}</span>
+      <span class="nft-card-line nft-card-weapon">⚔ ${activeEntry ? escapeHtml(loadoutEntryText(activeEntry)) : t('nftUnequipped')}${activeEntry && equipped && activeEntry.key !== equipped.key ? ` <small>(${t('nftPackTag')})</small>` : ''}</span>
+      <span class="nft-card-line nft-card-pack">🎒 ${t('nftPackLabel')} ${pack.length}${hpText ? ` · ${hpText}` : ''}</span>
+    </button>
+    ${equipList}
+  </div>`;
+}
+
+function renderNftClassColumns(roster, mapDef, squad) {
+  const cols = groupRosterByClass(roster);
+  return `<div class="nft-class-columns">${cols.map(col => {
+    const inSquad = col.nfts.filter(n => squad.includes(n.tokenId)).length;
+    return `<div class="nft-class-col" data-class="${col.classKey}">
+      <div class="nft-class-col-head"><span>${nftClassLabel(col.classKey)}</span><small>${inSquad}/${col.nfts.length}</small></div>
+      <div class="nft-class-col-body">
+        ${col.nfts.length ? col.nfts.map(nft => renderNftCard(nft, mapDef, squad)).join('') : `<div class="nft-class-empty">${t('nftClassEmpty')}</div>`}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
 function renderTownHub() {
   document.getElementById('hub-title').textContent = t('gameTitle');
   document.getElementById('hub-subtitle').textContent = t('gameSubTitle');
@@ -158,16 +263,6 @@ function renderTownHub() {
   southCards.innerHTML = SOUTH_GATE_MAPS.map(s => {
     const isCleared = appState.clearedMaps.has(s.id);
     const squad = selectedNftIds(s.id);
-    const chips = roster.map(nft => {
-      const templateId = templateIdForClass(nft.classKey);
-      const h = HERO_TEMPLATES[templateId];
-      const active = squad.includes(nft.tokenId);
-      const portrait = h ? h.portrait : '';
-      return `<button type="button" class="lead-chip ${active ? 'selected' : ''}" data-map="${s.id}" data-nft="${nft.tokenId}">
-        <img src="${portrait}" alt="" />
-        <span>${nftClassLabel(nft.classKey)} #${nft.tokenId}</span>
-      </button>`;
-    }).join('');
     return `
     <div class="fe-panel south-card">
       <div class="map-card-top">
@@ -181,9 +276,9 @@ function renderTownHub() {
       <p class="map-card-desc">${pickText(s.locationDesc)}</p>
       <div class="map-obj-box"><strong>${t('objectiveLabel')}:</strong> ${pickText(s.objectiveText)}</div>
       <div class="south-reward">${pickText(s.rewardText)}</div>
-      <div class="lead-picker">
+      <div class="lead-picker nft-class-picker">
         <span class="lead-picker-label">${t('squadPickerLabel')} (${squad.length}/6):</span>
-        ${chips}
+        ${renderNftClassColumns(roster, s, squad)}
       </div>
       <div class="map-card-foot">
         <span class="map-size-meta">${pickText(s.requirementText)}</span>
@@ -192,18 +287,39 @@ function renderTownHub() {
     </div>`;
   }).join('');
 
-  southCards.querySelectorAll('.lead-chip[data-nft]').forEach(btn => {
+  southCards.querySelectorAll('.nft-card[data-nft]').forEach(btn => {
     btn.addEventListener('click', () => {
       sound.unlock();
       sound.uiCursor();
       const mapId = btn.dataset.map;
       const tokenId = btn.dataset.nft;
+      const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
+      const nft = roster.find(n => n.tokenId === tokenId);
       const cur = selectedNftIds(mapId);
       if (cur.includes(tokenId)) {
         appState.selectedSquads[mapId] = cur.filter(id => id !== tokenId);
-      } else if (cur.length < 6) {
-        appState.selectedSquads[mapId] = [...cur, tokenId];
+      } else {
+        const block = nftDeployBlock(nft, mapDef);
+        if (block === 'downed') {
+          showToast(t('nftDownedToast'));
+          return;
+        }
+        if (block === 'unpromoted') {
+          showToast(t('nftUnpromotedToast'));
+          return;
+        }
+        if (cur.length < 6) appState.selectedSquads[mapId] = [...cur, tokenId];
       }
+      renderTownHub();
+    });
+  });
+
+  southCards.querySelectorAll('.nft-equip-btn[data-loadout]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sound.unlock();
+      sound.uiSelect();
+      appState.nftEquipChoice[btn.dataset.nft] = btn.dataset.loadout;
       renderTownHub();
     });
   });
@@ -228,16 +344,17 @@ function applyGameParty(list) {
   appState.nftWallet.list = Array.isArray(list) ? list : [];
   appState.nftWallet.status = 'ready';
   const owned = new Set(appState.nftWallet.list.map(n => n.tokenId));
-  const defaults = appState.nftWallet.list.map(n => n.tokenId).slice(0, 6);
   Object.keys(appState.selectedSquads).forEach(mapId => {
-    const cur = (appState.selectedSquads[mapId] || []).filter(id => owned.has(id));
+    const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
+    const deployable = id => owned.has(id) && !nftDeployBlock(nftByTokenId(id), mapDef);
+    const cur = (appState.selectedSquads[mapId] || []).filter(deployable);
     if (!partySelectionPrimed && cur.length === 0) {
-      appState.selectedSquads[mapId] = defaults.slice();
+      appState.selectedSquads[mapId] = appState.nftWallet.list.filter(n => deployable(n.tokenId)).map(n => n.tokenId).slice(0, 6);
     } else {
       appState.selectedSquads[mapId] = cur;
     }
   });
-  if (defaults.length) partySelectionPrimed = true;
+  if (appState.nftWallet.list.length) partySelectionPrimed = true;
   if (appState.screen === 'town') renderTownHub();
 }
 
@@ -259,7 +376,6 @@ function startBattle(mapId) {
   const units = [];
 
   const chosenSquad = selectedNftIds(mapDef.id);
-  const isPromoted = !!mapDef.requiresPromoted;
   if (!chosenSquad.length) {
     showToast(t('nftNeedSelect'));
     return;
@@ -267,18 +383,24 @@ function startBattle(mapId) {
 
   chosenSquad.forEach((tokenId, idx) => {
     const slot = mapDef.playerSlots[idx];
-    const nft = (appState.nftWallet.list || []).find(n => n.tokenId === tokenId);
+    const nft = nftByTokenId(tokenId);
     const templateId = nft ? templateIdForClass(nft.classKey) : null;
     const tpl = templateId ? HERO_TEMPLATES[templateId] : null;
     if (!slot || !tpl || !nft) return;
-    units.push(createUnitInstance(`p_nft_${tokenId}`, tpl, {
+    if (nftDeployBlock(nft, mapDef)) return;
+    // Template only supplies portrait/sprites/move type; stats, level, HP and weapon come from the NFT.
+    const unit = createUnitInstance(`p_nft_${tokenId}`, tpl, {
       faction: 'player',
       isLead: idx === 0,
-      promoted: isPromoted,
+      promoted: false,
       x: slot.x,
       y: slot.y,
       customName: nftDisplayName(nft)
-    }));
+    });
+    applyNftToUnit(unit, nft, chosenLoadoutKey(nft));
+    unit.carriedItem = null;
+    unit.goal = null;
+    units.push(unit);
   });
 
   // Spawn Human Enemies
@@ -415,7 +537,7 @@ function updateCursorHud() {
   const w = unit.weapon;
   const wText = w
     ? `${pickText(w.name)} (${t(`wtype_${w.type}`)}) ${w.uses}/${w.maxUses}`
-    : '--';
+    : (unit.nftSourced ? t('nftUnequipped') : '--');
   document.getElementById('uh-weapon').textContent = wText;
   document.getElementById('uh-inspect-btn').textContent = t('btnStatus');
   document.getElementById('uh-inspect-btn').onclick = () => openUnitModal(unit);
@@ -454,6 +576,48 @@ async function showPhaseBanner(phase, turnNum) {
   el.classList.add('hidden');
 }
 
+/** Unit status modal: this NFT's small backpack (weapon name + durability) with equip-for-this-battle buttons. */
+function renderUnitModalPack(unit) {
+  const box = document.getElementById('um-pack-box');
+  if (!box) return;
+  if (!unit || !unit.nftSourced) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  syncActiveLoadoutUses(unit);
+  const loadout = unit.nftLoadout || [];
+  const pack = loadout.filter(e => e.source === 'pack');
+  const rows = loadout.map(entry => {
+    const isActive = entry.key === unit.nftActiveKey;
+    const src = entry.source === 'equipped' ? t('nftEquippedTag') : t('nftPackTag');
+    const btn = isActive
+      ? `<span class="um-pack-active">✔ ${t('nftInUse')}</span>`
+      : (entry.usable
+        ? `<button type="button" class="fe-btn fe-btn-micro um-pack-equip" data-loadout="${entry.key}">${t('nftEquipBtn')}</button>`
+        : `<span class="nft-locked">${t('nftWeaponLocked')}</span>`);
+    return `<div class="um-pack-row ${isActive ? 'active' : ''}">
+      <span class="um-pack-src">${src}</span>
+      <span class="um-pack-name">${escapeHtml(weaponLabel(entry.id))}</span>
+      <span class="um-pack-uses">${entry.uses}/${entry.maxUses}</span>
+      ${btn}
+    </div>`;
+  }).join('');
+  box.innerHTML = `<div class="um-pack-head">🎒 ${t('nftPackLabel')} (${pack.length})${unit.weapon ? '' : ` · ${t('nftUnequipped')}`}</div>
+    ${rows || `<div class="um-pack-empty">${t('nftNoWeapons')}</div>`}
+    <div class="um-pack-note">${t('nftSessionOnly')}</div>`;
+  box.classList.remove('hidden');
+  box.querySelectorAll('.um-pack-equip').forEach(b => {
+    b.addEventListener('click', () => {
+      if (equipLoadoutEntry(unit, b.dataset.loadout)) {
+        sound.uiSelect();
+        openUnitModal(unit);
+        updateCursorHud();
+      }
+    });
+  });
+}
+
 // ==================== UNIT INSPECTION MODAL ====================
 function openUnitModal(unit) {
   if (!unit) return;
@@ -486,7 +650,9 @@ function openUnitModal(unit) {
     ? `<strong>${pickText(w.name)}</strong> [${t(`wtype_${w.type}`)}] — ` +
       `${t('dmgLabel')} ${w.mt} · ${t('hitLabel')} ${w.hit} · ${t('critLabel')} ${w.crit} · ` +
       `Rng ${w.minRange}-${w.maxRange} · ${w.uses}/${w.maxUses}`
-    : '--';
+    : (unit.nftSourced ? t('nftUnequipped') : '--');
+
+  renderUnitModalPack(unit);
 
   const traitBox = document.getElementById('um-trait-box');
   if (unit.traitId === 'wind_step') {
@@ -580,6 +746,10 @@ async function moveUnitAndOpenMenu(unit, destX, destY, path) {
 }
 
 function openActionMenu(unit, showItems = false) {
+  if (showItems === 'pack') {
+    openPackMenu(unit);
+    return;
+  }
   const menu = document.getElementById('action-menu');
   const list = document.getElementById('action-menu-list');
   list.innerHTML = '';
@@ -652,6 +822,18 @@ function openActionMenu(unit, showItems = false) {
     };
     list.appendChild(itemBtn);
 
+    if (unit.faction === 'player' && unit.nftSourced) {
+      const packBtn = document.createElement('button');
+      packBtn.className = 'action-item-btn';
+      const packCount = (unit.nftLoadout || []).filter(e => e.source === 'pack').length;
+      packBtn.innerHTML = `<span>🗃 ${t('nftPackLabel')}</span><small>${packCount}</small>`;
+      packBtn.onclick = () => {
+        sound.uiSelect();
+        openActionMenu(unit, 'pack');
+      };
+      list.appendChild(packBtn);
+    }
+
     const waitBtn = document.createElement('button');
     waitBtn.className = 'action-item-btn';
     waitBtn.innerHTML = `<span>🛡 ${t('actWait')}</span>`;
@@ -684,6 +866,65 @@ function openActionMenu(unit, showItems = false) {
   menu.style.top = `${top}px`;
 }
 
+/** In-battle small backpack: lists this NFT's equipped weapon + pack weapons; tap to equip for this battle. */
+function openPackMenu(unit) {
+  const menu = document.getElementById('action-menu');
+  const list = document.getElementById('action-menu-list');
+  list.innerHTML = '';
+  syncActiveLoadoutUses(unit);
+  const loadout = unit.nftLoadout || [];
+  const head = document.createElement('div');
+  head.className = 'pack-menu-head';
+  head.textContent = `${pickText(unit.name)} · ${t('nftPackLabel')}`;
+  list.appendChild(head);
+  if (!loadout.length) {
+    const empty = document.createElement('div');
+    empty.className = 'pack-menu-empty';
+    empty.textContent = t('nftNoWeapons');
+    list.appendChild(empty);
+  }
+  loadout.forEach(entry => {
+    const b = document.createElement('button');
+    const isActive = entry.key === unit.nftActiveKey;
+    b.className = `action-item-btn pack-weapon-btn ${isActive ? 'active' : ''}`;
+    const src = entry.source === 'equipped' ? t('nftEquippedTag') : t('nftPackTag');
+    const locked = !entry.usable ? ` · ${t('nftWeaponLocked')}` : '';
+    b.innerHTML = `<span>${isActive ? '✔ ' : ''}${escapeHtml(weaponLabel(entry.id))} <small>${entry.uses}/${entry.maxUses}</small></span><small>${src}${locked}</small>`;
+    b.disabled = !entry.usable;
+    b.onclick = () => {
+      if (isActive) return;
+      if (equipLoadoutEntry(unit, entry.key)) {
+        sound.uiSelect();
+        showToast(`${pickText(unit.name)} ${t('nftEquipOk')} ${weaponLabel(entry.id)}`);
+      }
+      openPackMenu(unit);
+      updateCursorHud();
+    };
+    list.appendChild(b);
+  });
+  const back = document.createElement('button');
+  back.className = 'action-item-btn';
+  back.textContent = `← ${t('actCancel')}`;
+  back.onclick = () => {
+    sound.uiCancel();
+    openActionMenu(unit, false);
+  };
+  list.appendChild(back);
+
+  const pos = renderer.tileToScreen(unit.x, unit.y);
+  const vp = document.getElementById('map-viewport').getBoundingClientRect();
+  menu.classList.remove('hidden');
+  const mw = menu.offsetWidth || 200;
+  const mh = menu.offsetHeight || 220;
+  let left = pos.x + 36;
+  if (left + mw > vp.width - 14) left = pos.x - mw - 36;
+  left = Math.max(12, Math.min(vp.width - mw - 12, left));
+  let top = pos.y - mh / 2;
+  top = Math.max(12, Math.min(vp.height - mh - 12, top));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
 function hideActionMenu() {
   document.getElementById('action-menu').classList.add('hidden');
 }
@@ -700,6 +941,7 @@ function useUnitItem(unit, item) {
   } else if (item.id === 'oil' && unit.weapon) {
     const restored = Math.min(unit.weapon.maxUses - unit.weapon.uses, 15);
     unit.weapon.uses = Math.min(unit.weapon.maxUses, unit.weapon.uses + 15);
+    syncActiveLoadoutUses(unit);
     sound.uiHeal();
     renderer.spawnFloatText(unit.x, unit.y, `+${restored} USE`, '#ffe066');
     showToast(`${pickText(unit.weapon.name)} +${restored}`);
@@ -813,6 +1055,8 @@ async function executeCombatExchange(attacker, defender) {
     await playFastMapCombat(attacker, defender, result);
     applyCombatResult(attacker, defender, result);
   }
+  syncActiveLoadoutUses(attacker);
+  syncActiveLoadoutUses(defender);
 
   // Handle retreats / defeats (no permadeath for player units!)
   for (const u of [attacker, defender]) {
