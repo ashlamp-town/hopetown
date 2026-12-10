@@ -11,12 +11,12 @@ window.PTD = window.PTD || {};
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   // HTMLAudio BGM channels
-  const bgmTitle = new Audio("../assets/audio/bgm-title.mp3");
+  const bgmTitle = new Audio("assets/audio/bgm-title.mp3");
   bgmTitle.loop = true;
   bgmTitle.preload = "auto";
   bgmTitle.volume = 0.42;
 
-  const bgmBattle = new Audio("../assets/audio/bgm-battle.mp3");
+  const bgmBattle = new Audio("assets/audio/bgm-battle.mp3");
   bgmBattle.loop = true;
   bgmBattle.preload = "auto";
   bgmBattle.volume = bgmVol;
@@ -106,7 +106,7 @@ window.PTD = window.PTD || {};
   function playHit(heroId, isCrit, comboCount) {
     if (muted) return;
     if (isCrit) {
-      playFileSfx(`../assets/v6/sfx/${heroId}-hit.wav`, 0.72);
+      playFileSfx(`assets/v6/sfx/${heroId}-hit.wav`, 0.72);
     } else {
       const map = {
         sword: "assets/audio/sfx/sfx-hit-sword.ogg",
@@ -153,8 +153,8 @@ window.PTD = window.PTD || {};
 
   function playSkillCast(heroId) {
     playFileSfx("assets/audio/sfx/sfx-crit-glint.ogg", 0.78);
-    playFileSfx(`../assets/v6/sfx/${heroId}-attack.wav`, 0.85);
-    playFileSfx(`../assets/v6/sfx/${heroId}-burst.wav`, 0.62);
+    playFileSfx(`assets/v6/sfx/${heroId}-attack.wav`, 0.85);
+    playFileSfx(`assets/v6/sfx/${heroId}-burst.wav`, 0.62);
   }
 
   function playBossWarning() {
@@ -175,19 +175,19 @@ window.PTD = window.PTD || {};
   }
 
   function playKill(isBoss) {
-    playFileSfx("../assets/audio/sfx/sfx-ko-fall.ogg", isBoss ? 0.95 : 0.62);
+    playFileSfx("assets/audio/sfx/sfx-ko-fall.ogg", isBoss ? 0.95 : 0.62);
     if (isBoss) playFileSfx("assets/audio/sfx/sfx-crit-hit.ogg", 0.9);
   }
 
   function playLevelUp() {
-    playFileSfx("../assets/audio/sfx/sfx-levelup.ogg", 0.85);
+    playFileSfx("assets/audio/sfx/sfx-levelup.ogg", 0.85);
   }
 
   function playShield(isJustGuard) {
     if (isJustGuard) {
       playFileSfx("assets/audio/sfx/sfx-crit-glint.ogg", 0.85);
     } else {
-      playFileSfx("../assets/audio/sfx/sfx-no-damage.ogg", 0.7);
+      playFileSfx("assets/audio/sfx/sfx-no-damage.ogg", 0.7);
     }
   }
 

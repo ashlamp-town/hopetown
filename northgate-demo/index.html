@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>North Gate Trial</title>
-  <link rel="stylesheet" href="css/demo.css" />
+  <link rel="stylesheet" href="css/demo.css?v=20261210e" />
   <style>
     #btnReturnTown1, #btnReturnTown2, #btnReturnTownTitle {
       margin-top: 0.5rem;
@@ -41,18 +41,20 @@
         <div class="bar"><i></i></div>
       </div>
 
+      <!-- STAGE INTRO BANNER -->
       <div class="stage-banner" id="stageBanner">
         <div class="sb-chapter" id="sbChapter">第一幕</div>
-        <div class="sb-title" id="sbTitle">希望镇 · 北门古道</div>
-        <div class="sb-sub" id="sbSub">灯火未熄，走出北门</div>
+        <div class="sb-title" id="sbTitle">北门山道 · 山贼截道</div>
+        <div class="sb-sub" id="sbSub">腰缠焦边太阳旗引兵北上，先斩开堵住北门山口的山贼。</div>
       </div>
 
+      <!-- IN-GAME HUD -->
       <div class="hud-layer hidden" id="hudLayer">
         <div class="hud-top-left">
-          <img id="hudHeroMug" class="hud-mug" src="../assets/units/mug-sword.webp" alt="" />
+          <img id="hudHeroMug" class="hud-mug" src="assets/units/mug-sword.webp" alt="" />
           <div class="hud-bars">
             <div class="hud-name-row">
-              <span id="hudHeroName">剑士 · 一线金</span>
+              <span id="hudHeroName">里奥 · 沃恩 · 一线金</span>
             </div>
             <div class="bar-track">
               <div class="bar-fill hp" id="hudHpFill" style="width:100%"></div>
@@ -66,11 +68,11 @@
         </div>
 
         <div class="boss-hud hidden" id="bossHud">
-          <img id="bossMug" src="../assets/fields/pasture-mug.webp" alt="" />
+          <img id="bossMug" src="assets/units/portraits/bandit-cav.png" alt="" />
           <div class="boss-bar-wrap">
             <div class="boss-title-row">
-              <span id="bossName">石门守卫</span>
-              <span id="bossHpText">560 / 560</span>
+              <span id="bossName">石门匪首·铁骑</span>
+              <span id="bossHpText">6800 / 6800</span>
             </div>
             <div class="boss-track">
               <div class="boss-fill" id="bossHpFill" style="width:100%"></div>
@@ -79,8 +81,8 @@
         </div>
 
         <div class="hud-top-right">
-          <div class="hud-stage-pill" id="hudStageName">第一幕 · 希望镇北门古道</div>
-          <button class="hud-mini-btn" id="btnMuteToggle">🔊</button>
+          <div class="hud-stage-pill" id="hudStageName">第一幕 · 北门山道</div>
+          <button class="hud-mini-btn" id="btnMuteToggle">🔊 音乐开</button>
           <button class="hud-mini-btn" id="btnPauseOpen" data-i18n="ng.pause">⏸ 暂停</button>
         </div>
 
@@ -88,27 +90,28 @@
           <button class="sk-btn ready" id="skBtnU"><kbd>U</kbd> <span id="skNameU">一线金</span></button>
           <button class="sk-btn ready" id="skBtnI"><kbd>I</kbd> <span id="skNameI">希望镇灯</span></button>
           <button class="sk-btn ready" id="skBtnO"><kbd>O</kbd> <span id="skNameO">赤渊旋风</span></button>
-          <div class="mini-keys">A/D · Space · J · K · L · U/I/O</div>
+          <div class="mini-keys">A/D 跑 · Space 二段跳 · J/左键 连斩 · K/右键 光盾 · L 闪避</div>
         </div>
       </div>
 
+      <!-- TITLE SCREEN -->
       <div class="overlay title-screen" id="titleOverlay">
         <div class="title-head">
-          <div class="title-kicker" data-i18n="ng.kicker">NORTH GATE // ACTION TRIAL</div>
-          <h1 class="title-logo" data-i18n="ng.title">北门试炼</h1>
-          <p class="title-sub" data-i18n="ng.sub">灯火未熄。走出北门，挥刃斩开荒野与黑夜。</p>
+          <div class="title-kicker" data-i18n="ng.kicker">PRAISE TOMORROW // 灰烬之前，远灯未至 · 动作试玩 DEMO</div>
+          <h1 class="title-logo" data-i18n="ng.title">赞美明天 · 希望镇</h1>
+          <p class="title-sub" data-i18n="ng.sub">金库火夜后，头号通缉剑士里奥·沃恩引兵北上，突围杀向极北山谷的希望镇。</p>
         </div>
 
         <div class="hero-select-section">
           <div class="hero-spotlight">
-            <img class="hs-portrait" src="../assets/v6/portraits/sword.png" alt="" />
+            <img class="hs-portrait" src="assets/v6/portraits/sword.png" alt="里奥 · 沃恩" />
             <div class="hs-info">
-              <div class="hs-badge" data-i18n="ng.heroBadge">主角 · 希望镇守夜剑士</div>
-              <div class="hs-name" data-i18n="ng.heroName">剑士 · 一线金</div>
-              <div class="hs-desc" data-i18n="ng.heroDesc">四片野地各有伏兵。看清远程弹道和冲锋前摇，在地图尽头挑战守地首领。</div>
+              <div class="hs-badge" data-i18n="ng.heroBadge">主角 · 焦边太阳旗剑士 · 星芒铜坠守护者</div>
+              <div class="hs-name" data-i18n="ng.heroName">里奥 · 沃恩（一线金）</div>
+              <div class="hs-desc" data-i18n="ng.heroDesc">极速疾跑、二段跳空连与魔导光盾。<strong>五大人类追兵阵营 · 16套独立角色实装</strong>：连破山贼、赏金猎人、王国军、黑衣死士「断风步」与摄政亲卫的围剿！</div>
               <div class="hs-skills">
-                <span data-i18n="ng.tipGuard">⚡ K 完美格挡 → J：断命一线金</span>
-                <span data-i18n="ng.tipSkills">🔥 U / I / O：凭依技</span>
+                <span data-i18n="ng.tipGuard">⚡ <b>K 完美格挡 → J</b>：断命一线金（震僵 Boss 四段高伤处决！）</span>
+                <span data-i18n="ng.tipSkills">🔥 <b>U / I / O</b>：一线金乱舞 · 天降圣剑雨 · 赤渊升龙破</span>
               </div>
             </div>
           </div>
@@ -116,39 +119,42 @@
 
         <div class="title-bottom">
           <div class="chapter-row">
-            <button class="chapter-pill selected" data-stage="0" data-i18n="ng.stage0">北门晒草坡</button>
-            <button class="chapter-pill" data-stage="1" data-i18n="ng.stage1">白溪磨坊</button>
-            <button class="chapter-pill" data-stage="2" data-i18n="ng.stage2">鹿影古道</button>
-            <button class="chapter-pill" data-stage="3" data-i18n="ng.stage3">裂谷山口</button>
+            <button class="chapter-pill selected" data-stage="0" data-i18n="ng.stage0">1. 山贼 · 北门山道</button>
+            <button class="chapter-pill" data-stage="1" data-i18n="ng.stage1">2. 赏金猎人 · 白溪驿路</button>
+            <button class="chapter-pill" data-stage="2" data-i18n="ng.stage2">3. 王国军 · 北行官道</button>
+            <button class="chapter-pill" data-stage="3" data-i18n="ng.stage3">4. 黑衣死士 · 裂谷山口</button>
+            <button class="chapter-pill" data-stage="4" data-i18n="ng.stage4">5. 摄政亲卫 · 灰烬关隘</button>
           </div>
-          <button class="cta-btn" id="btnStartGame" data-i18n="ng.start">⚔️ 走出北门 · 开始战斗</button>
+          <button class="cta-btn" id="btnStartGame" data-i18n="ng.start">⚔️ 引兵北上 · 开始突围</button>
           <button class="cta-btn secondary" id="btnReturnTownTitle" data-i18n="ng.returnTown">返回希望镇</button>
           <div class="controls-summary" data-i18n="ng.controls">
-            A/D 疾跑 · Space 二段跳 · J 连斩 · K 光盾 · L 闪避 · U/I/O 凭依技
+            <b>A/D</b> 疾跑 · <b>Space</b> 二段跳 · <b>J/左键</b> 连斩/处决 · <b>K/右键</b> 光盾与<b>完美格挡（触发断命一线金！）</b> · <b>U/I/O</b> 凭依技 · <b>L</b> 闪避
           </div>
         </div>
       </div>
 
+      <!-- PAUSE OVERLAY -->
       <div class="overlay modal-overlay hidden" id="pauseOverlay">
         <div class="modal-card">
           <div class="modal-kicker">PAUSED</div>
           <h2 data-i18n="ng.paused">战斗暂停</h2>
           <div class="key-list">
-            <div data-i18n="ng.keyMove"><b>A / D</b>：疾跑移动</div>
+            <div data-i18n="ng.keyMove"><b>A / D（或方向键）</b>：疾跑移动</div>
             <div data-i18n="ng.keyJump"><b>Space</b>：跳跃 / 二段跳</div>
-            <div data-i18n="ng.keyAttack"><b>J</b>：连斩（W+J 上挑，空中 S+J 下劈）</div>
-            <div data-i18n="ng.keyGuard"><b>K</b>：光盾；完美格挡后按 J 发动「断命 · 一线金」</div>
-            <div data-i18n="ng.keySkill"><b>U / I / O</b>：凭依技</div>
-            <div data-i18n="ng.keyDash"><b>L / Shift</b>：闪避 · <b>ESC</b>：暂停</div>
+            <div data-i18n="ng.keyAttack"><b>J / 鼠标左键</b>：三连斩、空中连斩（<b>W+J</b> 上挑浮空，空中 <b>S+J</b> 流星下劈）</div>
+            <div data-i18n="ng.keyGuard"><b>K / 鼠标右键</b>：魔导光盾格挡；受击瞬间触发<b>完美格挡</b>后立刻按 <b>J/左键</b> 发动高伤四段处决技<b>「断命 · 一线金」</b>！</div>
+            <div data-i18n="ng.keySkill"><b>U / I / O（或 1/2/3）</b>：释放三大全程无敌「凭依技」与高清立绘 Cut-In</div>
+            <div data-i18n="ng.keyDash"><b>L / Shift</b>：无敌残影闪避 · <b>ESC</b>：暂停</div>
           </div>
           <div class="modal-actions">
             <button class="cta-btn" id="btnResume" data-i18n="ng.resume">▶ 继续战斗</button>
-            <button class="cta-btn secondary" id="btnBackTitle1" data-i18n="ng.backTitle">返回选关</button>
+            <button class="cta-btn secondary" id="btnBackTitle1" data-i18n="ng.backTitle">返回标题画面</button>
             <button class="cta-btn secondary" id="btnReturnTown1" data-i18n="ng.returnTown">返回希望镇</button>
           </div>
         </div>
       </div>
 
+      <!-- VICTORY / DEFEAT RESULT OVERLAY -->
       <div class="overlay modal-overlay hidden" id="resultOverlay">
         <div class="modal-card">
           <div class="modal-kicker" id="resKicker">PRAISE TOMORROW</div>
@@ -163,7 +169,7 @@
           <div class="modal-actions">
             <button class="cta-btn" id="btnRetryStage" data-i18n="ng.retry">🔥 重战当前幕</button>
             <button class="cta-btn" id="btnPlayAgain" data-i18n="ng.again">⚔️ 再战一局</button>
-            <button class="cta-btn secondary" id="btnBackTitle2" data-i18n="ng.backTitle">返回选关</button>
+            <button class="cta-btn secondary" id="btnBackTitle2" data-i18n="ng.backTitle">返回标题画面</button>
             <button class="cta-btn secondary" id="btnReturnTown2" data-i18n="ng.returnTown">返回希望镇</button>
           </div>
         </div>
@@ -177,30 +183,31 @@
         zh: {
           "ng.loading": "正在准备北门试炼…",
           "ng.pause": "⏸ 暂停",
-          "ng.kicker": "NORTH GATE // 动作试炼",
-          "ng.title": "北门试炼",
-          "ng.sub": "灯火未熄。走出北门，挥刃斩开荒野与黑夜。",
-          "ng.heroBadge": "主角 · 希望镇守夜剑士",
-          "ng.heroName": "剑士 · 一线金",
-          "ng.heroDesc": "四片野地各有伏兵。看清远程弹道和冲锋前摇，在地图尽头挑战守地首领。",
-          "ng.tipGuard": "⚡ K 完美格挡 → J：断命一线金",
-          "ng.tipSkills": "🔥 U / I / O：凭依技",
-          "ng.stage0": "北门晒草坡",
-          "ng.stage1": "白溪磨坊",
-          "ng.stage2": "鹿影古道",
-          "ng.stage3": "裂谷山口",
-          "ng.start": "⚔️ 走出北门 · 开始战斗",
+          "ng.kicker": "PRAISE TOMORROW // 灰烬之前，远灯未至 · 动作试玩 DEMO",
+          "ng.title": "赞美明天 · 希望镇",
+          "ng.sub": "金库火夜后，头号通缉剑士里奥·沃恩引兵北上，突围杀向极北山谷的希望镇。",
+          "ng.heroBadge": "主角 · 焦边太阳旗剑士 · 星芒铜坠守护者",
+          "ng.heroName": "里奥 · 沃恩（一线金）",
+          "ng.heroDesc": "极速疾跑、二段跳空连与魔导光盾。五大人类追兵阵营 · 16套独立角色实装：连破山贼、赏金猎人、王国军、黑衣死士「断风步」与摄政亲卫的围剿！",
+          "ng.tipGuard": "⚡ K 完美格挡 → J：断命一线金（震僵 Boss 四段高伤处决！）",
+          "ng.tipSkills": "🔥 U / I / O：一线金乱舞 · 天降圣剑雨 · 赤渊升龙破",
+          "ng.stage0": "1. 山贼 · 北门山道",
+          "ng.stage1": "2. 赏金猎人 · 白溪驿路",
+          "ng.stage2": "3. 王国军 · 北行官道",
+          "ng.stage3": "4. 黑衣死士 · 裂谷山口",
+          "ng.stage4": "5. 摄政亲卫 · 灰烬关隘",
+          "ng.start": "⚔️ 引兵北上 · 开始突围",
           "ng.returnTown": "返回希望镇",
-          "ng.controls": "A/D 疾跑 · Space 二段跳 · J 连斩 · K 光盾 · L 闪避 · U/I/O 凭依技",
+          "ng.controls": "A/D 疾跑 · Space 二段跳 · J/左键 连斩/处决 · K/右键 光盾与完美格挡 · U/I/O 凭依技 · L 闪避",
           "ng.paused": "战斗暂停",
-          "ng.keyMove": "A / D：疾跑移动",
+          "ng.keyMove": "A / D（或方向键）：疾跑移动",
           "ng.keyJump": "Space：跳跃 / 二段跳",
-          "ng.keyAttack": "J：连斩（W+J 上挑，空中 S+J 下劈）",
-          "ng.keyGuard": "K：光盾；完美格挡后按 J 发动「断命 · 一线金」",
-          "ng.keySkill": "U / I / O：凭依技",
-          "ng.keyDash": "L / Shift：闪避 · ESC：暂停",
+          "ng.keyAttack": "J / 鼠标左键：三连斩、空中连斩（W+J 上挑浮空，空中 S+J 流星下劈）",
+          "ng.keyGuard": "K / 鼠标右键：魔导光盾格挡；完美格挡后立刻按 J/左键 发动「断命 · 一线金」！",
+          "ng.keySkill": "U / I / O（或 1/2/3）：释放三大全程无敌「凭依技」与高清立绘 Cut-In",
+          "ng.keyDash": "L / Shift：无敌残影闪避 · ESC：暂停",
           "ng.resume": "▶ 继续战斗",
-          "ng.backTitle": "返回选关",
+          "ng.backTitle": "返回标题画面",
           "ng.rank": "评价",
           "ng.kills": "讨伐敌数",
           "ng.combo": "最高连击",
@@ -211,30 +218,31 @@
         en: {
           "ng.loading": "Preparing the North Gate trial…",
           "ng.pause": "⏸ Pause",
-          "ng.kicker": "NORTH GATE // ACTION TRIAL",
-          "ng.title": "North Gate Trial",
-          "ng.sub": "The lamp still burns. Leave the North Gate and cut through the wild.",
-          "ng.heroBadge": "Lead · Hope Town night sword",
-          "ng.heroName": "Swordsman · Line of Gold",
-          "ng.heroDesc": "Four wild stretches wait with ambushes. Read the tells, then challenge the guardian at the end of the map.",
+          "ng.kicker": "PRAISE TOMORROW // BEFORE THE ASH · ACTION TRIAL",
+          "ng.title": "Praise Tomorrow · Hope Town",
+          "ng.sub": "After the treasury fire night, wanted swordsman Leo Vaughn marches north toward Hope Town in the far valley.",
+          "ng.heroBadge": "Lead · Sun-banner swordsman · Star copper pendant",
+          "ng.heroName": "Leo Vaughn (Line of Gold)",
+          "ng.heroDesc": "Dash, double-jump air chains, and arc-light guard. Five human pursuit factions · 16 unique stands: bandits, bounty hunters, kingdom troops, black-clad assassins, and the Regent's guard.",
           "ng.tipGuard": "⚡ Perfect guard (K) → J: Line of Gold execute",
-          "ng.tipSkills": "🔥 U / I / O: spirit arts",
-          "ng.stage0": "North Pasture",
-          "ng.stage1": "Whitebrook Mill",
-          "ng.stage2": "Deer-Shadow Road",
-          "ng.stage3": "Rift Pass",
-          "ng.start": "⚔️ Leave the North Gate",
+          "ng.tipSkills": "🔥 U / I / O: Line of Gold · Hope Town lamp rain · Ember rising dragon",
+          "ng.stage0": "1. Bandits · North Gate Road",
+          "ng.stage1": "2. Bounty Hunters · Whitebrook Road",
+          "ng.stage2": "3. Kingdom Army · North March",
+          "ng.stage3": "4. Black Assassins · Rift Pass",
+          "ng.stage4": "5. Regent Guard · Ash Gate",
+          "ng.start": "⚔️ March north · Begin breakout",
           "ng.returnTown": "Return to Hope Town",
           "ng.controls": "A/D run · Space jump · J slash · K guard · L dash · U/I/O arts",
           "ng.paused": "Paused",
-          "ng.keyMove": "A / D: run",
+          "ng.keyMove": "A / D (or arrows): run",
           "ng.keyJump": "Space: jump / double jump",
-          "ng.keyAttack": "J: slash chain (W+J launch, air S+J plunge)",
-          "ng.keyGuard": "K: guard; perfect guard then J for Line of Gold",
-          "ng.keySkill": "U / I / O: spirit arts",
-          "ng.keyDash": "L / Shift: dash · ESC: pause",
+          "ng.keyAttack": "J / LMB: slash chain (W+J launch, air S+J plunge)",
+          "ng.keyGuard": "K / RMB: arc-light guard; perfect guard then J for Line of Gold",
+          "ng.keySkill": "U / I / O (or 1/2/3): spirit arts with cut-in",
+          "ng.keyDash": "L / Shift: invincible dash · ESC: pause",
           "ng.resume": "▶ Resume",
-          "ng.backTitle": "Stage select",
+          "ng.backTitle": "Back to title",
           "ng.rank": "Rank",
           "ng.kills": "Foes",
           "ng.combo": "Max combo",
@@ -247,9 +255,6 @@
       try {
         var q = new URLSearchParams(location.search || "");
         if (q.get("lang") === "en" || q.get("lang") === "zh") lang = q.get("lang");
-        else if (window.parent && window.parent !== window) {
-          /* parent may set via query when mounting */
-        }
       } catch (e) {}
       function apply() {
         var table = dict[lang] || dict.zh;
@@ -272,12 +277,12 @@
       };
     })();
   </script>
-  <script src="js/field.js"></script>
-  <script src="js/assets.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/vfx.js"></script>
-  <script src="js/game.js"></script>
+  <script src="js/field.js?v=20261210e"></script>
+  <script src="js/assets.js?v=20261210e"></script>
+  <script src="js/audio.js?v=20261210e"></script>
+  <script src="js/renderer.js?v=20261210e"></script>
+  <script src="js/vfx.js?v=20261210e"></script>
+  <script src="js/game.js?v=20261210e"></script>
   <script>
     (function () {
       function bindReturn(id) {
@@ -291,7 +296,6 @@
       bindReturn("btnReturnTown1");
       bindReturn("btnReturnTown2");
       bindReturn("btnReturnTownTitle");
-      // Hide loading once first field bg is ready
       var loading = document.getElementById("ngLoading");
       var tries = 0;
       function hideWhenReady() {

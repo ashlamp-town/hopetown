@@ -114,7 +114,7 @@ window.PTD = window.PTD || {};
     landSquashTimer: 0
   };
 
-  function spawnEnemy(type, xPos, isElite) {
+  function spawnEnemy(type, xPos, isElite, customName) {
     const sp = ENEMY_SPECS[type];
     const clampedX = Math.max(WORLD_PAD + 20, Math.min(worldWidth - WORLD_PAD - 20, xPos));
     const elite = !!isElite && !sp.boss;
@@ -122,7 +122,7 @@ window.PTD = window.PTD || {};
     const e = {
       id: nextEnemyId++,
       enemyType: type,
-      name: elite ? `精英·${sp.name}` : sp.name,
+      name: customName || (elite ? `精英·${sp.name}` : sp.name),
       x: clampedX,
       homeX: clampedX,
       y: PTD.Renderer.GROUND_Y,
@@ -151,7 +151,7 @@ window.PTD = window.PTD || {};
       waveFired: false,
       riposteMarked: false,
       parryStaggerTimer: 0,
-      aiCooldown: sp.boss ? 0.65 : 0.45 + Math.random() * 0.65,
+      aiCooldown: sp.boss ? 1.05 : 0.45 + Math.random() * 0.65,
       stunTimer: 0,
       hitFlashTimer: 0
     };
@@ -175,8 +175,14 @@ window.PTD = window.PTD || {};
     stageClearTimer = 0;
     enemies.length = 0;
     shockwaves.length = 0;
-    bossSpawned=false;player.runPhase=0;
-    [stDef.bg,...[...stDef.roster,stDef.boss.type].map(id=>PTD.Field.root+id+'.webp'),PTD.Field.root+stDef.id+'-mug.webp'].forEach(PTD.Assets.getImage);
+    bossSpawned = false;
+    player.runPhase = 0;
+    const preloadUrls = [stDef.bg, PTD.Field.portraitUrl(stDef.boss.portraitId)];
+    [...stDef.roster, stDef.boss.type].forEach((id) => {
+      const sp = ENEMY_SPECS[id];
+      if (sp) preloadUrls.push(PTD.Field.spriteUrl(sp.spriteId));
+    });
+    preloadUrls.forEach(PTD.Assets.getImage);
     PTD.VFX.clearDecals();
 
     player.x = 180;
@@ -199,21 +205,32 @@ window.PTD = window.PTD || {};
 
     showStageBanner(stDef.chapter, stDef.name, stDef.subtitle);
 
-    // 6 rich ASTLIBRA-style mixed encounter squads across the 3200px biome (32 enemies + 2 Elites before Boss!)
+    // 6 rich ASTLIBRA-style human faction squads across the 3200px stage (32 enemies + 2 Named Elites before Boss!)
     const squads = [
-      { cx: 470, slots: [2, 1, 0, 2], eliteIdx: -1 },
-      { cx: 860, slots: [1, 2, 0, 1, 0], eliteIdx: -1 },
-      { cx: 1260, slots: [2, 1, 2, 0, 1, 0], eliteIdx: 0 },
-      { cx: 1650, slots: [1, 0, 2, 1, 0], eliteIdx: -1 },
-      { cx: 2010, slots: [2, 2, 1, 0, 1], eliteIdx: -1 },
-      { cx: 2350, slots: [2, 1, 2, 0, 1, 0, 2], eliteIdx: 1 }
+      { cx: 470, slots: [2, 1, 0, 2], eliteSlot: -1 },
+      { cx: 860, slots: [1, 2, 0, 1, 0], eliteSlot: -1 },
+      { cx: 1260, slots: [2, 1, 2, 0, 1, 0], eliteSlot: 0 },
+      { cx: 1650, slots: [1, 0, 2, 1, 0], eliteSlot: -1 },
+      { cx: 2010, slots: [2, 2, 1, 0, 1], eliteSlot: -1 },
+      { cx: 2350, slots: [2, 1, 2, 0, 1, 0, 2], eliteSlot: 1 }
     ];
-    for (const sq of squads) {
+    let eliteIdx = 0;
+    squads.forEach((sq, sqIdx) => {
       sq.slots.forEach((roleIdx, i) => {
         const offset = (i - (sq.slots.length - 1) / 2) * 58 + (Math.random() - 0.5) * 24;
-        spawnEnemy(stDef.roster[roleIdx], sq.cx + offset, i === sq.eliteIdx);
+        const isElite = i === sq.eliteSlot;
+        if (isElite && stDef.eliteMap && stDef.eliteMap[eliteIdx]) {
+          const el = stDef.eliteMap[eliteIdx++];
+          spawnEnemy(el.type, sq.cx + offset, true, el.name);
+        } else {
+          let unitType = stDef.roster[roleIdx];
+          if (roleIdx === 2 && stDef.roster.length > 3 && (sqIdx + i) % 2 === 1) {
+            unitType = stDef.roster[3];
+          }
+          spawnEnemy(unitType, sq.cx + offset, isElite);
+        }
       });
-    }
+    });
     updateHudDom();
   }
 
@@ -238,7 +255,7 @@ window.PTD = window.PTD || {};
     runElapsedSec = 0;
     PTD.VFX.clearAll();
 
-    document.getElementById("hudHeroMug").src = `../assets/units/mug-sword.webp`;
+    document.getElementById("hudHeroMug").src = `assets/units/mug-sword.webp`;
     document.getElementById("hudHeroName").textContent = `${heroDef.name} · ${heroDef.title}`;
     document.getElementById("skNameU").textContent = "一线金乱舞";
     document.getElementById("skNameI").textContent = "天降圣剑雨";
@@ -269,11 +286,11 @@ window.PTD = window.PTD || {};
     const timeStr = `${mins}:${String(secs).padStart(2, "0")}`;
     const rank = maxCombo >= 45 ? "S" : maxCombo >= 24 ? "A" : "B";
 
-    document.getElementById("resKicker").textContent = isVictory ? "PRAISE TOMORROW // 希望镇黎明" : "THE LAMP FLICKERS // 灯火暂熄";
-    document.getElementById("resTitle").textContent = isVictory ? "赞美明天 · 讨伐胜利！" : "倒在了荒野边缘…";
+    document.getElementById("resKicker").textContent = isVictory ? "PRAISE TOMORROW // 远灯已至 · 希望镇黎明" : "THE LAMP FLICKERS // 北路暂阻";
+    document.getElementById("resTitle").textContent = isVictory ? "赞美明天 · 突围成功！" : "倒在了北行之路…";
     document.getElementById("resSub").textContent = isVictory
-      ? "你以「一线金」斩开裂谷山口。希望镇的灯火仍在燃烧，明天属于你。"
-      : "看准红光「危」与 Boss 连斩，按 K 完美格挡后立刻按 J 发动高伤处决「断命 · 一线金」！";
+      ? "你以「一线金」斩破摄政亲卫的封锁，越过灰烬关隘。远方山谷里，希望镇琥珀色的灯光正为你亮起——明天属于你们。"
+      : "看准红光「危」与主将必杀前摇，按 K 完美格挡震僵后立刻按 J 发动四段高伤处决「断命 · 一线金」！";
     document.getElementById("resRank").textContent = isVictory ? rank : "—";
     document.getElementById("resKills").textContent = `${totalKills} 敌`;
     document.getElementById("resCombo").textContent = `${maxCombo} HITS`;
@@ -1127,10 +1144,23 @@ window.PTD = window.PTD || {};
       }
     }
 
-    if(!bossSpawned && player.x >= worldWidth-820){
-      const boss=PTD.Assets.STAGES[stageIdx].boss;
-      spawnEnemy(boss.type,worldWidth-235);bossSpawned=true;
-      PTD.Audio.playBossWarning();PTD.VFX.spawnCallout(player.x,player.y-220,boss.name+' 现身',boss.color,1.3);
+    if (!bossSpawned && player.x >= worldWidth - 820) {
+      const boss = PTD.Assets.STAGES[stageIdx].boss;
+      spawnEnemy(boss.type, worldWidth - 235);
+      bossSpawned = true;
+      PTD.Audio.playBossWarning();
+      PTD.VFX.spawnCallout(player.x, player.y - 220, `${boss.name} 挡住去路！`, boss.color, 1.3);
+      PTD.VFX.spawnCutin({
+        portraitPath: PTD.Field.portraitUrl(boss.portraitId),
+        isSquarePortrait: true,
+        fromRight: true,
+        title: boss.name,
+        subtitle: boss.bossSubtitle || `BOSS WARNING // 迎战 ${boss.name}`,
+        accent: boss.color,
+        accentDark: boss.accentDark || "#350d16",
+        cutFocusY: 0.36,
+        duration: 1.15
+      });
     }
     // --- ENEMIES UPDATE (High Intensity!) ---
     let activeAttackers = 0;
@@ -1174,8 +1204,12 @@ window.PTD = window.PTD || {};
 
         // Strike onset!
         if (prevF < sp.startupF && e.stateFrame >= sp.startupF) {
-          PTD.Field.release(e,player,shockwaves,worldWidth);
-          PTD.VFX.spawnSlash(e.x + e.facing * 26, e.y - 92, e.facing, "enemy", heroDef);
+          PTD.Field.release(e, player, shockwaves, worldWidth);
+          if (e.attackKind === "bolt" || e.attackKind === "volley") {
+            PTD.VFX.spawnRing(e.x + e.facing * 42, e.y - 98, 44, sp.color || "#ffe382", 3, true);
+          } else {
+            PTD.VFX.spawnSlash(e.x + e.facing * 28, e.y - 96, e.facing, "enemy", heroDef, sp.color);
+          }
           if (e.attackKind === "lunge") {
             e.vx = e.facing * (e.isBoss ? 440 : 345);
             PTD.VFX.spawnDust(e.x, e.y, -e.facing, 1.1);
@@ -1325,7 +1359,9 @@ window.PTD = window.PTD || {};
     const boss = enemies.find((e) => e.isBoss);
     if (boss) {
       bossHud.classList.remove("hidden");
-      document.getElementById("bossMug").src = PTD.Field.root+boss.spec.region+"-mug.webp";
+      const mugEl = document.getElementById("bossMug");
+      const targetSrc = PTD.Field.portraitUrl(boss.spec.portraitId);
+      if (mugEl.getAttribute("src") !== targetSrc) mugEl.setAttribute("src", targetSrc);
       document.getElementById("bossName").textContent =
         boss.parryStaggerTimer > 0
           ? `${boss.name} · ⚡ 僵直破绽! 按 J 处决!`
@@ -1341,7 +1377,7 @@ window.PTD = window.PTD || {};
 
   function getRadarInfo() {
     if (worldWidth <= 1800) return null;
-    let dirHint = enemies.length===0&&!bossSpawned?"向右前进，寻找守地首领 →":"";
+    let dirHint = enemies.length === 0 && !bossSpawned ? "向右推进，迎战关隘主将 →" : "";
     if (enemies.length > 0) {
       let anyVisible = false;
       let nearestX = enemies[0].x;

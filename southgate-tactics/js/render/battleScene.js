@@ -7,8 +7,8 @@
  * - Official Hope Town battle-bg-*.webp pixel backdrops & OGG combat SFX
  */
 
-import { pickText, t } from '../i18n.js?v=20261210c';
-import { sound } from '../engine/audio.js?v=20261210c';
+import { pickText, t } from '../i18n.js?v=20261210e';
+import { sound } from '../engine/audio.js?v=20261210e';
 
 const spriteCache = new Map();
 function getImg(src) {
@@ -23,6 +23,9 @@ function getImg(src) {
 }
 
 function getPoseSrc(unit, faceRight, pose) {
+  if (unit.battleSpriteSrc) {
+    return unit.battleSpriteSrc;
+  }
   const cls = unit.battleSpriteClass || unit.classId || 'sword';
   const dir = faceRight ? 'r' : 'l';
   if (!pose || pose === 'idle') {
@@ -32,6 +35,10 @@ function getPoseSrc(unit, faceRight, pose) {
 }
 
 function preloadUnitPoses(unit, faceRight) {
+  if (unit.battleSpriteSrc) {
+    getImg(unit.battleSpriteSrc);
+    return;
+  }
   ['idle', 'prep', 'dash', 'atk', 'dodge', 'crit', 'crit1', 'crit2', 'crit3'].forEach(p => {
     getImg(getPoseSrc(unit, faceRight, p));
   });
@@ -566,13 +573,40 @@ export class BattleScenePlayer {
     const img = getImg(getPoseSrc(unit, faceRight, pose)) || getImg(getPoseSrc(unit, faceRight, 'idle'));
     if (!img) return;
 
-    const targetH = 190;
+    const targetH = unit.battleSpriteSrc ? 196 : 190;
     const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
     const drawW = targetH * aspect;
     const drawH = targetH;
 
+    // Kinetic pose transform for dedicated single-frame enemy full-body art
+    let tilt = 0;
+    let scaleX = 1;
+    let scaleY = 1;
+    let offX = 0;
+    let offY = 0;
+    const dir = faceRight ? 1 : -1;
+    if (unit.battleSpriteSrc) {
+      if (pose === 'prep') {
+        tilt = -0.09 * dir; scaleX = 0.96; scaleY = 1.03; offX = -10 * dir;
+      } else if (pose === 'dash') {
+        tilt = 0.14 * dir; scaleX = 1.06; scaleY = 0.96; offY = -4;
+      } else if (pose === 'atk') {
+        tilt = 0.18 * dir; scaleX = 1.12; scaleY = 0.95; offX = 16 * dir;
+      } else if (pose === 'dodge') {
+        tilt = -0.15 * dir; scaleX = 0.95; offX = -8 * dir;
+      } else if (pose === 'crit1') {
+        tilt = -0.12 * dir; scaleX = 0.95; scaleY = 1.05; offY = -6;
+      } else if (pose === 'crit2') {
+        tilt = -0.18 * dir; scaleX = 1.04; scaleY = 1.08; offY = -12;
+      } else if (pose === 'crit3') {
+        tilt = 0.08 * dir; scaleX = 1.10; scaleY = 1.04; offY = -8;
+      } else if (pose === 'crit') {
+        tilt = 0.24 * dir; scaleX = 1.18; scaleY = 0.94; offX = 24 * dir;
+      }
+    }
+
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = Boolean(unit.battleSpriteSrc);
     ctx.globalAlpha = Math.max(0, alpha);
 
     const baseFilter = getBattleTintFilter(unit);
@@ -580,11 +614,18 @@ export class BattleScenePlayer {
       ctx.filter = 'brightness(1.6) saturate(0.3)';
     } else if (hitFlash > 0.2) {
       ctx.filter = `brightness(${1 + hitFlash * 1.8}) saturate(${1 - hitFlash * 0.5})`;
+    } else if (unit.battleSpriteSrc && (pose === 'crit1' || pose === 'crit2' || pose === 'crit3' || pose === 'crit')) {
+      ctx.filter = 'brightness(1.25) contrast(1.12) drop-shadow(0 0 8px rgba(255, 210, 80, 0.85))';
     } else if (baseFilter !== 'none') {
       ctx.filter = baseFilter;
     }
 
-    ctx.drawImage(img, Math.round(x - drawW / 2), Math.round(y - drawH + 14), Math.round(drawW), Math.round(drawH));
+    const footX = Math.round(x + offX);
+    const footY = Math.round(y + 14 + offY);
+    ctx.translate(footX, footY);
+    if (tilt !== 0) ctx.rotate(tilt);
+    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
+    ctx.drawImage(img, Math.round(-drawW / 2), Math.round(-drawH), Math.round(drawW), Math.round(drawH));
     ctx.restore();
   }
 }

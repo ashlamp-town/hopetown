@@ -1,14 +1,11 @@
 /**
- * Hope Town / 希望镇 — Official New-Model Roster, Weapons, Companions & Human Enemy Factions
+ * Hope Town / 希望镇 — Heroes, Live-Aligned Weapons, Lv.1–40 Stat Curve & Human Enemy Factions
  *
- * Uses 100% official Hope Town new models (希望镇-新版建模):
- * - All 6 hero transparent portraits (mug-{sword,archer,armor,cavalier,thief,fighter}.webp)
- * - All 6 2-frame pixel map sprites (assets/map/units/{class}-0/1.webp)
- * - All 6 full 9-frame left & right battle animations (stand-{class}-{l|r}*.webp)
- * - Zero old watercolor models, zero monsters/goblins.
+ * Calibrated directly to the main game's Lv.1–20 + Promoted Lv.21–40 growth curves,
+ * Iron / Copper / Steel / Silver / Killer / Slayer weapons, and all 5 human enemy factions.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261210c';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261210e';
 
 export const CLASS_MOVE = {
   cavalier: { mov: 7, moveType: 'cavalry' },
@@ -19,102 +16,145 @@ export const CLASS_MOVE = {
   armor:    { mov: 4, moveType: 'armor' }
 };
 
-export const WEAPONS = {
-  iron_sword: {
-    id: 'iron_sword',
-    name: { zh: '铁剑', en: 'Iron Sword' },
-    type: 'sword',
-    mt: 6, hit: 90, crit: 5, wt: 5, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  sun_blade: {
-    id: 'sun_blade',
-    name: { zh: '太阳纹铁剑', en: 'Sun-Crest Blade' },
-    type: 'sword',
-    mt: 7, hit: 92, crit: 10, wt: 5, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  steel_sword: {
-    id: 'steel_sword',
-    name: { zh: '钢剑', en: 'Steel Sword' },
-    type: 'sword',
-    mt: 8, hit: 80, crit: 5, wt: 8, minRange: 1, maxRange: 1, maxUses: 30
-  },
-  shadow_blade: {
-    id: 'shadow_blade',
-    name: { zh: '暗锋短刀', en: 'Shadow Edge' },
-    type: 'sword',
-    mt: 6, hit: 92, crit: 12, wt: 4, minRange: 1, maxRange: 1, maxUses: 30
-  },
-  whitewood_bow: {
-    id: 'whitewood_bow',
-    name: { zh: '白木长弓', en: 'Whitewood Longbow' },
-    type: 'bow',
-    mt: 7, hit: 88, crit: 10, wt: 5, minRange: 2, maxRange: 2, maxUses: 30
-  },
-  iron_bow: {
-    id: 'iron_bow',
-    name: { zh: '猎铁弓', en: 'Iron Bow' },
-    type: 'bow',
-    mt: 6, hit: 85, crit: 5, wt: 5, minRange: 2, maxRange: 2, maxUses: 30
-  },
-  iron_lance: {
-    id: 'iron_lance',
-    name: { zh: '铁枪', en: 'Iron Lance' },
-    type: 'lance',
-    mt: 7, hit: 82, crit: 0, wt: 7, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  cross_lance: {
-    id: 'cross_lance',
-    name: { zh: '十字盾铁枪', en: 'Cross-Guard Lance' },
-    type: 'lance',
-    mt: 8, hit: 84, crit: 5, wt: 8, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  rider_lance: {
-    id: 'rider_lance',
-    name: { zh: '巡骑铁枪', en: "Rider's Lance" },
-    type: 'lance',
-    mt: 8, hit: 84, crit: 5, wt: 7, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  steel_lance: {
-    id: 'steel_lance',
-    name: { zh: '精钢重枪', en: 'Steel Lance' },
-    type: 'lance',
-    mt: 10, hit: 76, crit: 5, wt: 10, minRange: 1, maxRange: 1, maxUses: 28
-  },
-  twin_daggers: {
-    id: 'twin_daggers',
-    name: { zh: '双匕首', en: 'Twin Daggers' },
-    type: 'dagger',
-    mt: 6, hit: 95, crit: 15, wt: 3, minRange: 1, maxRange: 1, maxUses: 40
-  },
-  bounty_dagger: {
-    id: 'bounty_dagger',
-    name: { zh: '淬刃短匕', en: 'Hunter Dagger' },
-    type: 'dagger',
-    mt: 5, hit: 90, crit: 10, wt: 3, minRange: 1, maxRange: 1, maxUses: 35
-  },
-  iron_axe: {
-    id: 'iron_axe',
-    name: { zh: '铁斧', en: 'Iron Axe' },
-    type: 'axe',
-    mt: 8, hit: 76, crit: 5, wt: 9, minRange: 1, maxRange: 1, maxUses: 32
-  },
-  felling_axe: {
-    id: 'felling_axe',
-    name: { zh: '重型伐木斧', en: 'Heavy Felling Axe' },
-    type: 'axe',
-    mt: 10, hit: 78, crit: 10, wt: 10, minRange: 1, maxRange: 1, maxUses: 30
-  },
-  steel_axe: {
-    id: 'steel_axe',
-    name: { zh: '钢斧', en: 'Steel Axe' },
-    type: 'axe',
-    mt: 11, hit: 70, crit: 5, wt: 12, minRange: 1, maxRange: 1, maxUses: 25
-  }
+/**
+ * Main-game exact class bases & per-level growth percentages (Lv.1..40 curve).
+ */
+export const CLASS_CURVE = {
+  sword:    { base: { maxHp: 18, str: 5, skl: 7, spd: 8, lck: 5, def: 3, con: 7  }, growth: { maxHp: 70, str: 40, skl: 60, spd: 60, lck: 55, def: 20 } },
+  archer:   { base: { maxHp: 18, str: 5, skl: 6, spd: 5, lck: 4, def: 4, con: 6  }, growth: { maxHp: 75, str: 50, skl: 50, spd: 40, lck: 40, def: 20 } },
+  armor:    { base: { maxHp: 22, str: 6, skl: 3, spd: 2, lck: 2, def: 9, con: 11 }, growth: { maxHp: 90, str: 40, skl: 30, spd: 30, lck: 35, def: 55 } },
+  cavalier: { base: { maxHp: 20, str: 6, skl: 4, spd: 5, lck: 4, def: 5, con: 9  }, growth: { maxHp: 80, str: 60, skl: 35, spd: 40, lck: 35, def: 20 } },
+  thief:    { base: { maxHp: 17, str: 4, skl: 6, spd: 9, lck: 6, def: 2, con: 6  }, growth: { maxHp: 75, str: 34, skl: 45, spd: 70, lck: 50, def: 25 } },
+  fighter:  { base: { maxHp: 23, str: 7, skl: 4, spd: 5, lck: 4, def: 4, con: 11 }, growth: { maxHp: 88, str: 60, skl: 35, spd: 38, lck: 35, def: 25 } }
 };
 
+export const WEAPONS = {
+  // Iron Tier (Lv.1–10)
+  iron_sword:   { id: 'iron_sword',   name: { zh: '铁剑', en: 'Iron Sword' },     type: 'sword',  mt: 5,  hit: 90, crit: 5,  wt: 5,  minRange: 1, maxRange: 1, maxUses: 40 },
+  sun_blade:    { id: 'sun_blade',    name: { zh: '太阳纹铁剑', en: 'Sun Blade' }, type: 'sword',  mt: 6,  hit: 92, crit: 8,  wt: 5,  minRange: 1, maxRange: 1, maxUses: 40 },
+  iron_lance:   { id: 'iron_lance',   name: { zh: '铁枪', en: 'Iron Lance' },     type: 'lance',  mt: 7,  hit: 82, crit: 0,  wt: 8,  minRange: 1, maxRange: 1, maxUses: 40 },
+  iron_axe:     { id: 'iron_axe',     name: { zh: '铁斧', en: 'Iron Axe' },       type: 'axe',    mt: 7,  hit: 75, crit: 5,  wt: 8,  minRange: 1, maxRange: 1, maxUses: 36 },
+  iron_bow:     { id: 'iron_bow',     name: { zh: '铁弓', en: 'Iron Bow' },       type: 'bow',    mt: 6,  hit: 85, crit: 5,  wt: 5,  minRange: 2, maxRange: 2, maxUses: 36 },
+  twin_daggers: { id: 'twin_daggers', name: { zh: '铁双匕', en: 'Iron Daggers' }, type: 'dagger', mt: 5,  hit: 95, crit: 12, wt: 3,  minRange: 1, maxRange: 1, maxUses: 42 },
+
+  // Copper Tier (Lv.8–15)
+  copper_sword: { id: 'copper_sword', name: { zh: '铜剑', en: 'Copper Sword' },   type: 'sword',  mt: 7,  hit: 86, crit: 5,  wt: 6,  minRange: 1, maxRange: 1, maxUses: 38 },
+  copper_lance: { id: 'copper_lance', name: { zh: '铜枪', en: 'Copper Lance' },   type: 'lance',  mt: 9,  hit: 78, crit: 0,  wt: 9,  minRange: 1, maxRange: 1, maxUses: 38 },
+  copper_axe:   { id: 'copper_axe',   name: { zh: '铜斧', en: 'Copper Axe' },     type: 'axe',    mt: 9,  hit: 74, crit: 5,  wt: 9,  minRange: 1, maxRange: 1, maxUses: 34 },
+  copper_bow:   { id: 'copper_bow',   name: { zh: '铜弓', en: 'Copper Bow' },     type: 'bow',    mt: 8,  hit: 83, crit: 8,  wt: 6,  minRange: 2, maxRange: 2, maxUses: 34 },
+  bounty_dagger:{ id: 'bounty_dagger',name: { zh: '淬刃短匕', en: 'Hunter Dagger' }, type: 'dagger', mt: 7, hit: 92, crit: 15, wt: 4, minRange: 1, maxRange: 1, maxUses: 36 },
+
+  // Steel Tier (Lv.15–25)
+  steel_sword:  { id: 'steel_sword',  name: { zh: '钢剑', en: 'Steel Sword' },    type: 'sword',  mt: 8,  hit: 82, crit: 5,  wt: 8,  minRange: 1, maxRange: 1, maxUses: 32 },
+  steel_lance:  { id: 'steel_lance',  name: { zh: '钢枪', en: 'Steel Lance' },    type: 'lance',  mt: 10, hit: 76, crit: 0,  wt: 10, minRange: 1, maxRange: 1, maxUses: 32 },
+  steel_axe:    { id: 'steel_axe',    name: { zh: '钢斧', en: 'Steel Axe' },      type: 'axe',    mt: 11, hit: 72, crit: 5,  wt: 11, minRange: 1, maxRange: 1, maxUses: 30 },
+  steel_bow:    { id: 'steel_bow',    name: { zh: '钢弓', en: 'Steel Bow' },      type: 'bow',    mt: 9,  hit: 80, crit: 8,  wt: 8,  minRange: 2, maxRange: 2, maxUses: 30 },
+  steel_dagger: { id: 'steel_dagger', name: { zh: '精钢双匕', en: 'Steel Daggers' }, type: 'dagger', mt: 8, hit: 92, crit: 18, wt: 4, minRange: 1, maxRange: 1, maxUses: 34 },
+
+  // Silver Tier (Lv.25–40)
+  silver_sword: { id: 'silver_sword', name: { zh: '银剑', en: 'Silver Sword' },   type: 'sword',  mt: 12, hit: 82, crit: 8,  wt: 7,  minRange: 1, maxRange: 1, maxUses: 26 },
+  silver_lance: { id: 'silver_lance', name: { zh: '银枪', en: 'Silver Lance' },   type: 'lance',  mt: 13, hit: 76, crit: 5,  wt: 9,  minRange: 1, maxRange: 1, maxUses: 26 },
+  silver_axe:   { id: 'silver_axe',   name: { zh: '银斧', en: 'Silver Axe' },     type: 'axe',    mt: 14, hit: 72, crit: 5,  wt: 11, minRange: 1, maxRange: 1, maxUses: 24 },
+  silver_bow:   { id: 'silver_bow',   name: { zh: '银弓', en: 'Silver Bow' },     type: 'bow',    mt: 13, hit: 78, crit: 10, wt: 6,  minRange: 2, maxRange: 2, maxUses: 24 },
+  shadow_blade: { id: 'shadow_blade', name: { zh: '暗锋银刀', en: 'Silver Edge' }, type: 'sword',  mt: 11, hit: 90, crit: 15, wt: 5,  minRange: 1, maxRange: 1, maxUses: 28 },
+  silver_dagger:{ id: 'silver_dagger',name: { zh: '银纹双匕', en: 'Silver Daggers' }, type: 'dagger', mt: 11, hit: 94, crit: 20, wt: 4, minRange: 1, maxRange: 1, maxUses: 28 },
+
+  // Killer Tier (Endgame Lv.30–40 — 30% Crit!)
+  killer_sword: { id: 'killer_sword', name: { zh: '必杀剑', en: 'Killer Sword' }, type: 'sword',  mt: 9,  hit: 80, crit: 30, wt: 7,  minRange: 1, maxRange: 1, maxUses: 22 },
+  killer_lance: { id: 'killer_lance', name: { zh: '必杀枪', en: 'Killer Lance' }, type: 'lance',  mt: 10, hit: 74, crit: 30, wt: 9,  minRange: 1, maxRange: 1, maxUses: 22 },
+  killer_axe:   { id: 'killer_axe',   name: { zh: '必杀斧', en: 'Killer Axe' },   type: 'axe',    mt: 11, hit: 70, crit: 30, wt: 11, minRange: 1, maxRange: 1, maxUses: 22 },
+  killer_bow:   { id: 'killer_bow',   name: { zh: '必杀弓', en: 'Killer Bow' },   type: 'bow',    mt: 9,  hit: 78, crit: 30, wt: 7,  minRange: 2, maxRange: 2, maxUses: 22 },
+
+  // Slayer / Special-Effect Tier (2x Weapon Might vs target class!)
+  slayer_armor:       { id: 'slayer_armor',       name: { zh: '破甲剑', en: 'Armorslayer' },  type: 'sword', mt: 8,  hit: 82, crit: 0, wt: 10, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['armor'] },
+  slayer_armor_lance: { id: 'slayer_armor_lance', name: { zh: '破甲枪', en: 'Heavy Spear' },  type: 'lance', mt: 9,  hit: 74, crit: 0, wt: 12, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['armor'] },
+  slayer_lance:       { id: 'slayer_lance',       name: { zh: '破枪剑', en: 'Horseslayer' },  type: 'sword', mt: 9,  hit: 82, crit: 0, wt: 10, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['cavalier'] },
+  slayer_sword:       { id: 'slayer_sword',       name: { zh: '破剑斧', en: 'Swordreaver' },  type: 'axe',   mt: 11, hit: 80, crit: 5, wt: 13, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['sword'] },
+  slayer_axe:         { id: 'slayer_axe',         name: { zh: '破斧枪', en: 'Axereaver' },    type: 'lance', mt: 10, hit: 80, crit: 0, wt: 11, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['fighter'] },
+
+  // Signature / game-only weapons kept for heroes & companions
+  whitewood_bow: { id: 'whitewood_bow', name: { zh: '白木长弓', en: 'Whitewood Longbow' }, type: 'bow', mt: 7, hit: 88, crit: 10, wt: 5, minRange: 2, maxRange: 2, maxUses: 30 },
+  cross_lance:   { id: 'cross_lance',   name: { zh: '十字盾铁枪', en: 'Cross-Guard Lance' }, type: 'lance', mt: 8, hit: 84, crit: 5, wt: 8, minRange: 1, maxRange: 1, maxUses: 35 },
+  rider_lance:   { id: 'rider_lance',   name: { zh: '骑枪', en: 'Rider Lance' }, type: 'lance', mt: 8, hit: 80, crit: 5, wt: 9, minRange: 1, maxRange: 1, maxUses: 35 },
+  felling_axe:   { id: 'felling_axe',   name: { zh: '伐木斧', en: 'Felling Axe' }, type: 'axe', mt: 9, hit: 72, crit: 8, wt: 10, minRange: 1, maxRange: 1, maxUses: 30 },
+};
+
+export function normalizeWeaponId(rawId) {
+  if (!rawId || typeof rawId !== 'string') return null;
+  const key = rawId.trim().toLowerCase().replace(/-/g, '_');
+  return WEAPONS[key] ? key : null;
+}
+
+export function defaultWeaponForClassAndLevel(classId, level) {
+  const tier = level >= 35 ? 'killer_or_silver' : level >= 25 ? 'silver' : level >= 15 ? 'steel' : level >= 10 ? 'copper' : 'iron';
+  if (classId === 'sword') {
+    if (tier === 'killer_or_silver') return 'silver_sword';
+    if (tier === 'silver') return 'silver_sword';
+    if (tier === 'steel') return 'steel_sword';
+    if (tier === 'copper') return 'copper_sword';
+    return 'sun_blade';
+  }
+  if (classId === 'archer') {
+    if (tier === 'killer_or_silver' || tier === 'silver') return 'silver_bow';
+    if (tier === 'steel') return 'steel_bow';
+    if (tier === 'copper') return 'copper_bow';
+    return 'iron_bow';
+  }
+  if (classId === 'armor' || classId === 'cavalier') {
+    if (tier === 'killer_or_silver' || tier === 'silver') return 'silver_lance';
+    if (tier === 'steel') return 'steel_lance';
+    if (tier === 'copper') return 'copper_lance';
+    return 'iron_lance';
+  }
+  if (classId === 'thief') {
+    if (tier === 'killer_or_silver' || tier === 'silver') return 'silver_dagger';
+    if (tier === 'steel') return 'steel_dagger';
+    if (tier === 'copper') return 'bounty_dagger';
+    return 'twin_daggers';
+  }
+  // fighter
+  if (tier === 'killer_or_silver' || tier === 'silver') return 'silver_axe';
+  if (tier === 'steel') return 'steel_axe';
+  if (tier === 'copper') return 'copper_axe';
+  return 'iron_axe';
+}
+
 export function cloneWeapon(weaponId) {
-  const base = WEAPONS[weaponId] || WEAPONS.iron_sword;
+  const key = normalizeWeaponId(weaponId) || 'iron_sword';
+  const base = WEAPONS[key] || WEAPONS.iron_sword;
   return { ...base, uses: base.maxUses };
+}
+
+/**
+ * Deterministic expected stats for a class at effective level 1..40.
+ * - Levels 1..20: base + (lv-1) * growth%
+ * - Levels 21..40: includes PROMOTION_BONUSES (applied on promotion at 20+) + remaining levels!
+ * - `powerScale` lets enemies stay slightly softer than equal-level players while bosses stand taller.
+ */
+export function computeClassStatsAtLevel(classId, level, { includePromoAt20 = true, powerScale = 1.0 } = {}) {
+  const lv = Math.max(1, Math.min(40, Math.round(level || 1)));
+  const curve = CLASS_CURVE[classId] || CLASS_CURVE.sword;
+  const gSteps = lv - 1;
+  const promo = (includePromoAt20 && lv >= 21) ? (PROMOTION_BONUSES[classId] || {}) : {};
+
+  const scaleVal = (baseVal, growthPct, promoAdd) => {
+    const raw = baseVal + (gSteps * growthPct) / 100 + (promoAdd || 0);
+    return Math.max(1, Math.round(raw * powerScale));
+  };
+
+  return {
+    level: lv,
+    promoted: includePromoAt20 && lv >= 21,
+    maxHp: scaleVal(curve.base.maxHp, curve.growth.maxHp, promo.maxHp),
+    stats: {
+      str: scaleVal(curve.base.str, curve.growth.str, promo.str),
+      skl: scaleVal(curve.base.skl, curve.growth.skl, promo.skl),
+      spd: scaleVal(curve.base.spd, curve.growth.spd, promo.spd),
+      lck: scaleVal(curve.base.lck, curve.growth.lck, 0),
+      def: scaleVal(curve.base.def, curve.growth.def, promo.def),
+      con: curve.base.con + (promo.con || 0)
+    }
+  };
 }
 
 export const HERO_TEMPLATES = {
@@ -128,9 +168,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'sword',
     mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
     level: 3,
-    maxHp: 24,
-    stats: { str: 8, skl: 11, spd: 12, lck: 7, def: 6, con: 7 },
-    growths: { maxHp: 80, str: 55, skl: 65, spd: 65, lck: 45, def: 35 },
     weaponId: 'sun_blade',
     carriedItem: {
       zh: '焦边金黄太阳旗腰布、星芒铜坠。知道王储还活着。',
@@ -139,8 +176,7 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '引开追兵，护住藏起来的王储。铜坠要和妮可的黄铜钥匙合在一起，才能打开王城暗阁里的总账密匣。',
       en: 'Draw pursuers away to protect the hidden prince. His pendant pairs with Nicole’s key to unlock the vault ledger.'
-    },
-    appearanceNote: { zh: '橙发 · 太阳旗腰布 · 剑士', en: 'Orange hair · Sun sash · Swordsman' }
+    }
   },
   sylvie: {
     templateId: 'sylvie',
@@ -152,9 +188,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'archer',
     mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
     level: 3,
-    maxHp: 21,
-    stats: { str: 8, skl: 12, spd: 10, lck: 8, def: 5, con: 6 },
-    growths: { maxHp: 70, str: 50, skl: 70, spd: 60, lck: 50, def: 30 },
     weaponId: 'whitewood_bow',
     carriedItem: {
       zh: '白木长弓、箭筒夹层里的半页染血北疆拨款清单。',
@@ -163,8 +196,7 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '把兰德尔拿命换来的半页账带出去。另一半总账在暗阁。',
       en: 'Carry out the half-ledger Randall died to secure. The other half lies in the capital vault.'
-    },
-    appearanceNote: { zh: '银白发 · 白木长弓 · 弓箭手', en: 'Silver-white hair · Whitewood bow · Archer' }
+    }
   },
   marta: {
     templateId: 'marta',
@@ -176,9 +208,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'armor',
     mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
     level: 3,
-    maxHp: 28,
-    stats: { str: 9, skl: 7, spd: 6, lck: 5, def: 12, con: 11 },
-    growths: { maxHp: 90, str: 55, skl: 45, spd: 30, lck: 35, def: 70 },
     weaponId: 'cross_lance',
     carriedItem: {
       zh: '左胸被凿穿的象牙白板甲、满痕蓝白十字盾。知道真金箱被亲卫说要藏进城西旧仓。',
@@ -187,8 +216,7 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '护住平民。破甲入镇后补铆铁片。',
       en: 'Shield fleeing civilians and rivet iron patches over her pierced breastplate upon reaching town.'
-    },
-    appearanceNote: { zh: '粉/洋红发 · 象牙板甲与蓝白十字盾 · 重甲', en: 'Magenta hair · Ivory plate & cross shield · Armor' }
+    }
   },
   theodore: {
     templateId: 'theodore',
@@ -200,9 +228,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'cavalier',
     mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
     level: 3,
-    maxHp: 25,
-    stats: { str: 9, skl: 9, spd: 10, lck: 6, def: 8, con: 9 },
-    growths: { maxHp: 85, str: 55, skl: 55, spd: 55, lck: 45, def: 45 },
     weaponId: 'rider_lance',
     carriedItem: {
       zh: '爱马「夜燕」的断皮马缰。记得假箱底的「双蛇暗印」，那是维克托私库的烙印。',
@@ -211,8 +236,7 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '查清自己被当成运火油内鬼的事。',
       en: 'Clear his name after being framed as the mole who smuggled lamp oil.'
-    },
-    appearanceNote: { zh: '紫外套 · 枪骑兵', en: 'Purple coat · Lance Cavalier' }
+    }
   },
   nicole: {
     templateId: 'nicole',
@@ -224,9 +248,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'thief',
     mapSprites: ['assets/map/units/thief-0.webp', 'assets/map/units/thief-1.webp'],
     level: 3,
-    maxHp: 21,
-    stats: { str: 7, skl: 12, spd: 14, lck: 10, def: 5, con: 6 },
-    growths: { maxHp: 65, str: 45, skl: 70, spd: 75, lck: 60, def: 25 },
     weaponId: 'twin_daggers',
     carriedItem: {
       zh: '柄端刻着半边星轮暗纹的黄铜钥匙。',
@@ -235,8 +256,7 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '查清谁花钱买她进秘库当替死鬼。钥匙是合璧秘钥的一半。',
       en: 'Find out who hired her to take the fall in the vault. The key is half of the twin cipher.'
-    },
-    appearanceNote: { zh: '紫发 · 红夹克 · 双匕首 · 盗贼', en: 'Purple hair · Red jacket · Twin Daggers · Thief' }
+    }
   },
   barton: {
     templateId: 'barton',
@@ -248,9 +268,6 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'fighter',
     mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
     level: 3,
-    maxHp: 30,
-    stats: { str: 11, skl: 8, spd: 8, lck: 6, def: 7, con: 11 },
-    growths: { maxHp: 95, str: 65, skl: 45, spd: 45, lck: 40, def: 45 },
     weaponId: 'felling_axe',
     carriedItem: {
       zh: '大腿刀口外的两块裤腿方形补丁、重型伐木斧。认得暗卫的「断风步」。',
@@ -259,10 +276,10 @@ export const HERO_TEMPLATES = {
     goal: {
       zh: '小徒弟小石头在死牢，秋后问斩。要赶在秋决前回去。',
       en: 'Return before the autumn execution to save his young apprentice Little Stone from death row.'
-    },
-    appearanceNote: { zh: '灰发络腮胡 · 绿背心 · 补丁裤 · 重斧', en: 'Grey beard · Green vest · Patched pants · Axe' }
+    }
   }
 };
+
 
 export const COMPANION_TEMPLATES = {
   ally_guard: {
@@ -338,290 +355,280 @@ export const COMPANION_TEMPLATES = {
 };
 
 export const ENEMY_TEMPLATES = {
-  // 山贼 (Bandits)
+  // ===== 山贼 (Bandits — Maps 1–3) =====
   bandit_axe: {
     name: { zh: '山贼斧手', en: 'Bandit Axeman' },
-    factionKey: 'factionBandit',
-    factionColor: '#c94a38',
-    classId: 'fighter',
-    portrait: 'assets/units/portraits/bandit-axe.webp',
+    factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'fighter',
+    portrait: 'assets/units/portraits/bandit-axe.png',
     battleSpriteClass: 'fighter',
-    mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
-    factionTint: 'bandit',
-    level: 2, maxHp: 21,
-    stats: { str: 7, skl: 5, spd: 6, lck: 3, def: 4, con: 9 },
-    weaponId: 'iron_axe'
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    factionTint: null, weaponId: 'iron_axe'
   },
   bandit_sword: {
     name: { zh: '山贼剑士', en: 'Bandit Bladesman' },
-    factionKey: 'factionBandit',
-    factionColor: '#c94a38',
-    classId: 'sword',
-    portrait: 'assets/units/portraits/bandit-sword.webp',
+    factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'sword',
+    portrait: 'assets/units/portraits/bandit-sword.png',
     battleSpriteClass: 'sword',
-    mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
-    factionTint: 'bandit',
-    level: 2, maxHp: 19,
-    stats: { str: 6, skl: 7, spd: 8, lck: 4, def: 4, con: 7 },
-    weaponId: 'iron_sword'
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-sword-r.png',
+    mapSprites: ['assets/map/enemies/bandit-sword-0.png', 'assets/map/enemies/bandit-sword-1.png'],
+    factionTint: null, weaponId: 'iron_sword'
   },
   bandit_bow: {
     name: { zh: '山贼弓手', en: 'Bandit Archer' },
-    factionKey: 'factionBandit',
-    factionColor: '#c94a38',
-    classId: 'archer',
-    portrait: 'assets/units/portraits/bandit-bow.webp',
+    factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'archer',
+    portrait: 'assets/units/portraits/bandit-bow.png',
     battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
-    factionTint: 'bandit',
-    level: 2, maxHp: 18,
-    stats: { str: 6, skl: 7, spd: 7, lck: 3, def: 3, con: 6 },
-    weaponId: 'iron_bow'
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-bow-r.png',
+    mapSprites: ['assets/map/enemies/bandit-bow-0.png', 'assets/map/enemies/bandit-bow-1.png'],
+    factionTint: null, weaponId: 'iron_bow'
+  },
+  bandit_scout_boss: {
+    name: { zh: '山贼哨长·雷克', en: 'Bandit Lookout Reck' },
+    factionKey: 'factionBandit', factionColor: '#d93829', classId: 'fighter', isBoss: true,
+    portrait: 'assets/units/portraits/bandit-axe.png',
+    battleSpriteClass: 'fighter',
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    factionTint: null, weaponId: 'iron_axe'
   },
   bandit_boss: {
-    name: { zh: '山贼头目·巴克', en: 'Bandit Boss Buck' },
-    factionKey: 'factionBandit',
-    factionColor: '#d93829',
-    classId: 'fighter',
-    isBoss: true,
-    portrait: 'assets/units/portraits/bandit-axe.webp',
+    name: { zh: '林道匪首·巴克', en: 'Bandit Boss Buck' },
+    factionKey: 'factionBandit', factionColor: '#d93829', classId: 'fighter', isBoss: true,
+    portrait: 'assets/units/portraits/bandit-axe.png',
     battleSpriteClass: 'fighter',
-    mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
-    factionTint: 'bandit_boss',
-    level: 5, maxHp: 28,
-    stats: { str: 9, skl: 7, spd: 7, lck: 5, def: 7, con: 11 },
-    weaponId: 'steel_axe'
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    factionTint: null, weaponId: 'copper_axe'
   },
-  // 南门据点一（石门哨所）：山贼骑士型，随机铁器
   bandit_knight_boss: {
     name: { zh: '石门匪首·铁骑', en: 'Stonegate Iron Rider' },
-    factionKey: 'factionBandit',
-    factionColor: '#d93829',
-    classId: 'cavalier',
-    isBoss: true,
-    portrait: 'assets/units/portraits/kingdom-cav.webp',
+    factionKey: 'factionBandit', factionColor: '#d93829', classId: 'cavalier', isBoss: true,
+    portrait: 'assets/units/portraits/bandit-cav.png',
     battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
-    factionTint: 'bandit_boss',
-    level: 5, maxHp: 28,
-    stats: { str: 9, skl: 8, spd: 8, lck: 5, def: 8, con: 9 },
-    weaponId: 'iron_lance',
-    randomIronWeapons: ['iron_lance', 'iron_sword']
-  },
-  // 南门据点二（王国边防营）：更强的战士型，钢斧
-  kingdom_axe_boss: {
-    name: { zh: '边防钢斧将·哈伦', en: 'Frontier Axe Captain Haren' },
-    factionKey: 'factionKingdom',
-    factionColor: '#cf2b3b',
-    classId: 'fighter',
-    isBoss: true,
-    portrait: 'assets/units/portraits/bandit-axe.webp',
-    battleSpriteClass: 'fighter',
-    mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
-    factionTint: 'kingdom',
-    level: 6, maxHp: 34,
-    stats: { str: 11, skl: 8, spd: 8, lck: 6, def: 9, con: 12 },
-    weaponId: 'steel_axe'
+    battleSpriteSrc: 'assets/units/enemies/stand-bandit-cav-r.png',
+    mapSprites: ['assets/map/enemies/bandit-cav-0.png', 'assets/map/enemies/bandit-cav-1.png'],
+    factionTint: null, weaponId: 'copper_lance',
+    randomIronWeapons: ['copper_lance', 'iron_lance', 'copper_sword']
   },
 
-  // 王国军 (Kingdom Army)
+  // ===== 王国军 (Kingdom Army — Maps 4–6) =====
   kingdom_cavalier: {
     name: { zh: '王国军枪骑兵', en: 'Royal Outrider' },
-    factionKey: 'factionKingdom',
-    factionColor: '#b93b47',
-    classId: 'cavalier',
-    portrait: 'assets/units/portraits/kingdom-cav.webp',
+    factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'cavalier',
+    portrait: 'assets/units/portraits/kingdom-cav.png',
     battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
-    factionTint: 'kingdom',
-    level: 3, maxHp: 22,
-    stats: { str: 7, skl: 7, spd: 8, lck: 4, def: 6, con: 9 },
-    weaponId: 'iron_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-cav-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-cav-0.png', 'assets/map/enemies/kingdom-cav-1.png'],
+    factionTint: null, weaponId: 'steel_lance'
   },
   kingdom_armor: {
     name: { zh: '王国军盾兵', en: 'Royal Shieldguard' },
-    factionKey: 'factionKingdom',
-    factionColor: '#b93b47',
-    classId: 'armor',
-    portrait: 'assets/units/portraits/kingdom-armor.webp',
+    factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'armor',
+    portrait: 'assets/units/portraits/kingdom-armor.png',
     battleSpriteClass: 'armor',
-    mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
-    factionTint: 'kingdom',
-    level: 3, maxHp: 25,
-    stats: { str: 7, skl: 6, spd: 4, lck: 3, def: 10, con: 10 },
-    weaponId: 'iron_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-armor-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-armor-0.png', 'assets/map/enemies/kingdom-armor-1.png'],
+    factionTint: null, weaponId: 'steel_lance'
+  },
+  kingdom_axe: {
+    name: { zh: '王国军战斧兵', en: 'Royal Axeguard' },
+    factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'fighter',
+    portrait: 'assets/units/portraits/kingdom-axe.png',
+    battleSpriteClass: 'fighter',
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-axe-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-axe-0.png', 'assets/map/enemies/kingdom-axe-1.png'],
+    factionTint: null, weaponId: 'steel_axe'
   },
   kingdom_bow: {
     name: { zh: '王国军弩弓手', en: 'Royal Marksman' },
-    factionKey: 'factionKingdom',
-    factionColor: '#b93b47',
-    classId: 'archer',
-    portrait: 'assets/units/portraits/kingdom-bow.webp',
+    factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'archer',
+    portrait: 'assets/units/portraits/kingdom-bow.png',
     battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
-    factionTint: 'kingdom',
-    level: 3, maxHp: 19,
-    stats: { str: 7, skl: 8, spd: 7, lck: 4, def: 4, con: 6 },
-    weaponId: 'iron_bow'
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-bow-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-bow-0.png', 'assets/map/enemies/kingdom-bow-1.png'],
+    factionTint: null, weaponId: 'steel_bow'
   },
   kingdom_boss: {
     name: { zh: '巡骑队长·霍尔德', en: 'Patrol Captain Hold' },
-    factionKey: 'factionKingdom',
-    factionColor: '#cf2b3b',
-    classId: 'cavalier',
-    isBoss: true,
-    portrait: 'assets/units/portraits/kingdom-cav.webp',
+    factionKey: 'factionKingdom', factionColor: '#cf2b3b', classId: 'cavalier', isBoss: true,
+    portrait: 'assets/units/portraits/kingdom-cav.png',
     battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
-    factionTint: 'kingdom',
-    level: 5, maxHp: 30,
-    stats: { str: 9, skl: 9, spd: 9, lck: 6, def: 9, con: 10 },
-    weaponId: 'steel_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-cav-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-cav-0.png', 'assets/map/enemies/kingdom-cav-1.png'],
+    factionTint: null, weaponId: 'steel_lance'
+  },
+  kingdom_axe_boss: {
+    name: { zh: '边防钢斧将·哈伦', en: 'Frontier Axe Captain Haren' },
+    factionKey: 'factionKingdom', factionColor: '#cf2b3b', classId: 'fighter', isBoss: true,
+    portrait: 'assets/units/portraits/kingdom-axe.png',
+    battleSpriteClass: 'fighter',
+    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-axe-r.png',
+    mapSprites: ['assets/map/enemies/kingdom-axe-0.png', 'assets/map/enemies/kingdom-axe-1.png'],
+    factionTint: null, weaponId: 'silver_axe'
   },
 
-  // 赏金猎人 (Bounty Hunters)
+  // ===== 赏金猎人 (Bounty Hunters — Map 5) =====
   bounty_thief: {
     name: { zh: '赏金猎人·潜伏者', en: 'Bounty Stalker' },
-    factionKey: 'factionBounty',
-    factionColor: '#c45e29',
-    classId: 'thief',
-    portrait: 'assets/units/portraits/bounty-thief.webp',
+    factionKey: 'factionBounty', factionColor: '#c45e29', classId: 'thief',
+    portrait: 'assets/units/portraits/bounty-thief.png',
     battleSpriteClass: 'thief',
-    mapSprites: ['assets/map/units/thief-0.webp', 'assets/map/units/thief-1.webp'],
-    factionTint: 'bounty',
-    level: 3, maxHp: 19,
-    stats: { str: 6, skl: 9, spd: 11, lck: 6, def: 4, con: 6 },
-    weaponId: 'bounty_dagger'
+    battleSpriteSrc: 'assets/units/enemies/stand-bounty-thief-r.png',
+    mapSprites: ['assets/map/enemies/bounty-thief-0.png', 'assets/map/enemies/bounty-thief-1.png'],
+    factionTint: null, weaponId: 'steel_dagger'
   },
   bounty_bow: {
     name: { zh: '赏金猎人·狙手', en: 'Bounty Deadeye' },
-    factionKey: 'factionBounty',
-    factionColor: '#c45e29',
-    classId: 'archer',
-    portrait: 'assets/units/portraits/bounty-bow.webp',
+    factionKey: 'factionBounty', factionColor: '#c45e29', classId: 'archer',
+    portrait: 'assets/units/portraits/bounty-bow.png',
     battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
-    factionTint: 'bounty',
-    level: 3, maxHp: 19,
-    stats: { str: 7, skl: 9, spd: 8, lck: 5, def: 4, con: 6 },
-    weaponId: 'iron_bow'
+    battleSpriteSrc: 'assets/units/enemies/stand-bounty-bow-r.png',
+    mapSprites: ['assets/map/enemies/bounty-bow-0.png', 'assets/map/enemies/bounty-bow-1.png'],
+    factionTint: null, weaponId: 'steel_bow'
   },
   bounty_boss: {
     name: { zh: '赏金首领·黑羽罗伊', en: 'Bounty Chief Roy' },
-    factionKey: 'factionBounty',
-    factionColor: '#d4491d',
-    classId: 'thief',
-    isBoss: true,
-    portrait: 'assets/units/portraits/bounty-thief.webp',
+    factionKey: 'factionBounty', factionColor: '#d4491d', classId: 'thief', isBoss: true,
+    portrait: 'assets/units/portraits/bounty-thief.png',
     battleSpriteClass: 'thief',
-    mapSprites: ['assets/map/units/thief-0.webp', 'assets/map/units/thief-1.webp'],
-    factionTint: 'bounty',
-    level: 5, maxHp: 26,
-    stats: { str: 8, skl: 11, spd: 12, lck: 8, def: 6, con: 7 },
-    weaponId: 'twin_daggers'
+    battleSpriteSrc: 'assets/units/enemies/stand-bounty-thief-r.png',
+    mapSprites: ['assets/map/enemies/bounty-thief-0.png', 'assets/map/enemies/bounty-thief-1.png'],
+    factionTint: null, weaponId: 'silver_dagger'
   },
 
-  // 黑衣死士 (Black-Clad Assassins — 「断风步」: +1 MOV, +3 AS)
+  // ===== 黑衣死士 (Black-Clad Assassins — Maps 8–9, 「断风步」) =====
   assassin_blade: {
     name: { zh: '黑衣死士', en: 'Black-Clad Assassin' },
-    factionKey: 'factionAssassin',
-    factionColor: '#7a3ec9',
-    classId: 'sword',
-    traitId: 'wind_step',
-    traitBonus: { mov: 1, asBonus: 3 },
-    portrait: 'assets/units/portraits/assassin-blade.webp',
+    factionKey: 'factionAssassin', factionColor: '#7a3ec9', classId: 'sword',
+    traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3 },
+    portrait: 'assets/units/portraits/assassin-blade.png',
     battleSpriteClass: 'sword',
-    mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
-    factionTint: 'assassin',
-    level: 4, maxHp: 20,
-    stats: { str: 7, skl: 10, spd: 11, lck: 5, def: 4, con: 7 },
-    weaponId: 'shadow_blade'
+    battleSpriteSrc: 'assets/units/enemies/stand-assassin-blade-r.png',
+    mapSprites: ['assets/map/enemies/assassin-blade-0.png', 'assets/map/enemies/assassin-blade-1.png'],
+    factionTint: null, weaponId: 'shadow_blade'
   },
   assassin_bow: {
     name: { zh: '黑衣暗箭手', en: 'Black-Clad Marksman' },
-    factionKey: 'factionAssassin',
-    factionColor: '#7a3ec9',
-    classId: 'archer',
-    traitId: 'wind_step',
-    traitBonus: { mov: 1, asBonus: 2 },
-    portrait: 'assets/units/portraits/assassin-bow.webp',
+    factionKey: 'factionAssassin', factionColor: '#7a3ec9', classId: 'archer',
+    traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 2 },
+    portrait: 'assets/units/portraits/assassin-bow.png',
     battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
-    factionTint: 'assassin',
-    level: 4, maxHp: 19,
-    stats: { str: 7, skl: 10, spd: 9, lck: 5, def: 4, con: 6 },
-    weaponId: 'iron_bow'
+    battleSpriteSrc: 'assets/units/enemies/stand-assassin-bow-r.png',
+    mapSprites: ['assets/map/enemies/assassin-bow-0.png', 'assets/map/enemies/assassin-bow-1.png'],
+    factionTint: null, weaponId: 'silver_bow'
   },
   assassin_boss: {
-    name: { zh: '暗银面具死士', en: 'Silver-Mask Assassin' },
-    factionKey: 'factionAssassin',
-    factionColor: '#9146ff',
-    classId: 'sword',
-    isBoss: true,
-    traitId: 'wind_step',
-    traitBonus: { mov: 1, asBonus: 3, critBonus: 8 },
-    portrait: 'assets/units/portraits/assassin-blade.webp',
+    name: { zh: '暗银面具死士·影刃', en: 'Silver-Mask Shadowblade' },
+    factionKey: 'factionAssassin', factionColor: '#9146ff', classId: 'sword', isBoss: true,
+    traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3, critBonus: 6 },
+    portrait: 'assets/units/portraits/assassin-boss.png',
     battleSpriteClass: 'sword',
-    mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
-    factionTint: 'assassin',
-    level: 6, maxHp: 27,
-    stats: { str: 9, skl: 12, spd: 13, lck: 6, def: 6, con: 7 },
-    weaponId: 'shadow_blade'
+    battleSpriteSrc: 'assets/units/enemies/stand-assassin-boss-r.png',
+    mapSprites: ['assets/map/enemies/assassin-boss-0.png', 'assets/map/enemies/assassin-boss-1.png'],
+    factionTint: null, weaponId: 'killer_sword'
+  },
+  assassin_finale_boss: {
+    name: { zh: '暗银面具统领·幽枭', en: 'Silver-Mask Commander Owl' },
+    factionKey: 'factionAssassin', factionColor: '#9146ff', classId: 'sword', isBoss: true,
+    traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3, critBonus: 8 },
+    portrait: 'assets/units/portraits/assassin-boss.png',
+    battleSpriteClass: 'sword',
+    battleSpriteSrc: 'assets/units/enemies/stand-assassin-boss-r.png',
+    mapSprites: ['assets/map/enemies/assassin-boss-0.png', 'assets/map/enemies/assassin-boss-1.png'],
+    factionTint: null, weaponId: 'killer_sword'
   },
 
-  // 摄政亲卫 (Regent's Guard)
+  // ===== 摄政亲卫 (Regent's Guard — Maps 7 & 9) =====
   regent_armor: {
     name: { zh: '摄政亲卫重甲', en: "Regent's Guard Armor" },
-    factionKey: 'factionRegent',
-    factionColor: '#a8223a',
-    classId: 'armor',
-    portrait: 'assets/units/portraits/regent-armor.webp',
+    factionKey: 'factionRegent', factionColor: '#a8223a', classId: 'armor',
+    portrait: 'assets/units/portraits/regent-armor.png',
     battleSpriteClass: 'armor',
-    mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
-    factionTint: 'regent',
-    level: 4, maxHp: 27,
-    stats: { str: 8, skl: 7, spd: 5, lck: 4, def: 11, con: 11 },
-    weaponId: 'iron_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-regent-armor-r.png',
+    mapSprites: ['assets/map/enemies/regent-armor-0.png', 'assets/map/enemies/regent-armor-1.png'],
+    factionTint: null, weaponId: 'silver_lance'
   },
   regent_cavalier: {
     name: { zh: '摄政亲卫枪骑', en: "Regent's Guard Rider" },
-    factionKey: 'factionRegent',
-    factionColor: '#a8223a',
-    classId: 'cavalier',
-    portrait: 'assets/units/portraits/regent-cav.webp',
+    factionKey: 'factionRegent', factionColor: '#a8223a', classId: 'cavalier',
+    portrait: 'assets/units/portraits/regent-cav.png',
     battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
-    factionTint: 'regent',
-    level: 4, maxHp: 24,
-    stats: { str: 8, skl: 8, spd: 9, lck: 5, def: 7, con: 9 },
-    weaponId: 'rider_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-regent-cav-r.png',
+    mapSprites: ['assets/map/enemies/regent-cav-0.png', 'assets/map/enemies/regent-cav-1.png'],
+    factionTint: null, weaponId: 'silver_lance'
+  },
+  regent_shield_boss: {
+    name: { zh: '亲卫盾将·加文', en: 'Guard Warden Gavin' },
+    factionKey: 'factionRegent', factionColor: '#c9184a', classId: 'armor', isBoss: true,
+    portrait: 'assets/units/portraits/regent-armor.png',
+    battleSpriteClass: 'armor',
+    battleSpriteSrc: 'assets/units/enemies/stand-regent-armor-r.png',
+    mapSprites: ['assets/map/enemies/regent-armor-0.png', 'assets/map/enemies/regent-armor-1.png'],
+    factionTint: null, weaponId: 'silver_lance'
   },
   regent_boss: {
     name: { zh: '亲卫百夫长·卡尔文', en: 'Guard Centurion Calvin' },
-    factionKey: 'factionRegent',
-    factionColor: '#c9184a',
-    classId: 'armor',
-    isBoss: true,
-    portrait: 'assets/units/portraits/regent-armor.webp',
+    factionKey: 'factionRegent', factionColor: '#c9184a', classId: 'armor', isBoss: true,
+    portrait: 'assets/units/portraits/regent-boss.png',
     battleSpriteClass: 'armor',
-    mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
-    factionTint: 'regent',
-    level: 6, maxHp: 34,
-    stats: { str: 10, skl: 9, spd: 6, lck: 6, def: 13, con: 12 },
-    weaponId: 'steel_lance'
+    battleSpriteSrc: 'assets/units/enemies/stand-regent-boss-r.png',
+    mapSprites: ['assets/map/enemies/regent-boss-0.png', 'assets/map/enemies/regent-boss-1.png'],
+    factionTint: null, weaponId: 'killer_lance'
   }
 };
 
+/**
+ * Instantiate a live battle unit with full Lv.1–40 stat calibration.
+ * - If `config.savedStats` is provided (from main game save), uses exact saved stats directly!
+ * - Otherwise computes stats cleanly from CLASS_CURVE at `config.level`.
+ */
 export function createUnitInstance(id, template, config) {
   const moveSpec = CLASS_MOVE[template.classId] || { mov: 5, moveType: 'infantry' };
   const faction = config.faction || 'enemy';
-  const promoted = !!config.promoted;
-  const promoHp = promoted ? (PROMOTION_BONUSES[template.classId]?.maxHp || 0) : 0;
-  const baseMaxHp = (config.maxHp ?? template.maxHp) + promoHp;
+  const isBoss = !!(config.isBoss ?? template.isBoss);
+  const level = Math.max(1, Math.min(40, Math.round(config.level ?? template.level ?? 3)));
+
+  let maxHp;
+  let stats;
+  let promoted = !!config.promoted;
+
+  if (config.savedStats) {
+    maxHp = config.savedStats.maxHp;
+    const baseCon = CLASS_CURVE[template.classId]?.base.con ?? 7;
+    const promoCon = promoted ? (PROMOTION_BONUSES[template.classId]?.con || 0) : 0;
+    stats = {
+      str: config.savedStats.str,
+      skl: config.savedStats.skl,
+      spd: config.savedStats.spd,
+      lck: config.savedStats.lck ?? 5,
+      def: config.savedStats.def,
+      con: baseCon + promoCon
+    };
+    // Saved stats already include promotion bonuses in main game, so avoid double-adding in getEffectiveStats
+    promoted = false;
+  } else {
+    // Enemies are tuned at ~0.88–0.92 of equal-level player curve (Bosses at ~1.06 + extra HP)
+    // so tactical positioning beats equal-level maps while careless rushes get punished!
+    const powerScale = faction === 'player'
+      ? 1.0
+      : (isBoss ? 1.05 : 0.90);
+    const derived = computeClassStatsAtLevel(template.classId, level, {
+      includePromoAt20: true,
+      powerScale
+    });
+    maxHp = derived.maxHp + (isBoss ? Math.round(4 + level * 0.25) : 0);
+    stats = derived.stats;
+    // Promotion bonuses are already baked into `derived` at Lv.21+, so keep `promoted` as display flag only
+    promoted = false;
+  }
 
   let chosenWeaponId = config.weaponId || template.weaponId;
   if (!config.weaponId && Array.isArray(template.randomIronWeapons) && template.randomIronWeapons.length > 0) {
     chosenWeaponId = template.randomIronWeapons[Math.floor(Math.random() * template.randomIronWeapons.length)];
+  }
+  if (!chosenWeaponId) {
+    chosenWeaponId = defaultWeaponForClassAndLevel(template.classId, level);
   }
 
   const items = faction === 'player'
@@ -641,25 +648,26 @@ export function createUnitInstance(id, template, config) {
     classId: template.classId,
     isHero: !!template.isHero,
     isLead: !!config.isLead,
-    isBoss: !!(config.isBoss ?? template.isBoss),
-    relicHolder: !!config.relicHolder,
+    isBoss,
     promoted,
+    displayPromoted: !!(config.promoted || level >= 21),
     traitId: template.traitId || null,
     traitBonus: template.traitBonus ? { ...template.traitBonus } : null,
-    aiMode: config.aiMode || (template.isBoss ? 'guard' : 'aggressive'),
+    aiMode: config.aiMode || (isBoss ? 'guard' : 'aggressive'),
     accent: template.accent || '#3a86ff',
     portrait: template.portrait,
     battleSpriteClass: template.battleSpriteClass || template.classId,
+    battleSpriteSrc: template.battleSpriteSrc || null,
     mapSprites: template.mapSprites || [`assets/map/units/${template.classId}-0.webp`, `assets/map/units/${template.classId}-1.webp`],
     factionTint: template.factionTint || null,
     carriedItem: template.carriedItem || null,
     goal: template.goal || null,
-    level: config.level ?? template.level ?? 1,
-    hp: baseMaxHp,
-    maxHp: baseMaxHp,
+    level,
+    hp: maxHp,
+    maxHp,
     mov: moveSpec.mov + (template.traitBonus?.mov || 0),
     moveType: moveSpec.moveType,
-    stats: { ...template.stats },
+    stats,
     weapon: cloneWeapon(chosenWeaponId),
     items,
     x: config.x,

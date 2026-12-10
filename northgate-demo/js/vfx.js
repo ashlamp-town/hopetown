@@ -53,8 +53,8 @@ window.PTD = window.PTD || {};
     st.impactFrames = Math.max(st.impactFrames, frames || 2);
   }
 
-  function spawnSlash(x, y, facing, style, heroDef) {
-    let color = heroDef ? heroDef.slashCol : "#e8f3ff";
+  function spawnSlash(x, y, facing, style, heroDef, customColor) {
+    let color = customColor || (heroDef ? heroDef.slashCol : "#e8f3ff");
     let radius = 92;
     let startA = -1.35;
     let endA = 0.95;
@@ -94,8 +94,8 @@ window.PTD = window.PTD || {};
       thick = 26;
       dur = 0.22;
     } else if (style === "enemy") {
-      color = "#ff7847";
-      radius = 92;
+      color = customColor || "#ff7847";
+      radius = 94;
       thick = 22;
       dur = 0.2;
     }
@@ -271,7 +271,9 @@ window.PTD = window.PTD || {};
 
   function spawnCutin(opts) {
     st.cutin = {
-      portraitId: opts.portraitId,
+      portraitId: opts.portraitId || null,
+      portraitPath: opts.portraitPath || null,
+      isSquarePortrait: !!opts.isSquarePortrait,
       title: opts.title,
       subtitle: opts.subtitle,
       accent: opts.accent || "#f5c842",

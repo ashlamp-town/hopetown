@@ -64,10 +64,6 @@ export const MAIN_GAME_WEAPONS = {
   copper_lance: w('copper_lance', '铜枪', 'Copper Lance', 'lance', 9, 78, 9, 25),
   copper_axe: w('copper_axe', '铜斧', 'Copper Axe', 'axe', 8, 72, 8, 25),
   copper_bow: w('copper_bow', '铜弓', 'Copper Bow', 'bow', 8, 82, 6, 25),
-  wood_sword: w('wood_sword', '木剑', 'Wooden Sword', 'sword', 3, 85, 3, 40),
-  wood_lance: w('wood_lance', '木枪', 'Wooden Lance', 'lance', 4, 80, 5, 40),
-  wood_axe: w('wood_axe', '木斧', 'Wooden Axe', 'axe', 4, 70, 6, 40),
-  wood_bow: w('wood_bow', '木弓', 'Wooden Bow', 'bow', 4, 80, 4, 40),
   silver_sword: w('silver_sword', '银剑', 'Silver Sword', 'sword', 13, 80, 8, 20),
   silver_lance: w('silver_lance', '银枪', 'Silver Lance', 'lance', 14, 75, 10, 20),
   silver_axe: w('silver_axe', '银斧', 'Silver Axe', 'axe', 15, 70, 12, 20),
@@ -84,10 +80,18 @@ export const MAIN_GAME_WEAPONS = {
 };
 
 /** Accepts main-game ids (iron-sword) and tactics ids (iron_sword). */
+const WOOD_TO_IRON = {
+  wood_sword: 'iron_sword',
+  wood_lance: 'iron_lance',
+  wood_axe: 'iron_axe',
+  wood_bow: 'iron_bow'
+};
+
 export function toTacticsWeaponId(id) {
   if (typeof id !== 'string') return null;
   const s = id.trim().toLowerCase().replace(/-/g, '_');
-  return s || null;
+  if (!s) return null;
+  return WOOD_TO_IRON[s] || s;
 }
 
 export function mainGameWeapon(id) {

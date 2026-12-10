@@ -70,9 +70,9 @@ window.PTD = window.PTD || {};
   const HEROES = {
     sword: {
       id: "sword",
-      name: "剑士",
+      name: "里奥 · 沃恩",
       title: "一线金",
-      desc: "希望镇守夜剑士 · 疾风三连斩、无敌凭依技与完美格挡「断命一线金」处决",
+      desc: "腰缠焦边太阳旗的通缉剑士 · 疾风三连斩、无敌凭依技与完美格挡「断命一线金」处决",
       accent: "#f5c842",
       accentDark: "#3b2608",
       slashCol: "#e8f3ff",
@@ -126,9 +126,23 @@ window.PTD = window.PTD || {};
   }
 
   function preloadAll() {
-    ["../assets/ui/title-bg.webp","../assets/ui/login-bg.webp","../assets/v6/atlases/sword.png",
-     "../assets/v6/portraits/sword.png","../assets/units/mug-sword.webp","../assets/motion/sword.webp",
-     "../assets/fields/sword-run.webp",STAGES[0].bg].forEach(getImage);
+    const urls = [
+      "assets/ui/title-bg.webp",
+      "assets/ui/login-bg.webp",
+      "assets/v6/atlases/sword.png",
+      "assets/v6/portraits/sword.png",
+      "assets/units/mug-sword.webp",
+      "assets/motion/sword.webp",
+      "assets/fields/sword-run.webp"
+    ];
+    STAGES.forEach((st) => {
+      urls.push(st.bg);
+      urls.push(PTD.Field.portraitUrl(st.boss.portraitId));
+    });
+    Object.values(PTD.Field.specs).forEach((sp) => {
+      urls.push(PTD.Field.spriteUrl(sp.spriteId));
+    });
+    Array.from(new Set(urls)).forEach(getImage);
   }
 
   PTD.Assets = {

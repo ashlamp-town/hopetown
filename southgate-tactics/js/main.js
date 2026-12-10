@@ -14,11 +14,11 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261210c';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261210c';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261210c';
-import { createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261210c';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261210c';
+} from '../lib/combat.js?v=20261210e';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261210e';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261210e';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261210e';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261210e';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -30,23 +30,24 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261210c';
-import { parseMapGrid, SOUTH_GATE_MAPS } from './data/maps.js?v=20261210c';
+} from './nft-loadout.js?v=20261210e';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261210e';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
   getAttackableTargetsFrom,
   getLivingUnits,
   getUnitAt,
+  isInBounds,
   manhattan,
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261210c';
-import { decideEnemyAction } from './engine/ai.js?v=20261210c';
-import { sound } from './engine/audio.js?v=20261210c';
-import { MapRenderer } from './render/mapRenderer.js?v=20261210c';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261210c';
+} from './engine/grid.js?v=20261210e';
+import { decideEnemyAction } from './engine/ai.js?v=20261210e';
+import { sound } from './engine/audio.js?v=20261210e';
+import { MapRenderer } from './render/mapRenderer.js?v=20261210e';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261210e';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -56,11 +57,8 @@ function sleep(ms) {
 const appState = {
   screen: 'town', // 'town' | 'battle'
   clearedMaps: new Set(),
-  selectedSquads: {
-    south_stonegate: [],
-    south_frontier:  [],
-    south_regent:    []
-  },
+  activeTier: 1, // 1 | 2 | 3 | 0 (all 9)
+  selectedSquads: SOUTH_GATE_MAPS.reduce((acc, m) => { acc[m.id] = []; return acc; }, {}),
   nftWallet: {
     account: null,
     status: 'disconnected', // disconnected | loading | ready | noWallet | error
@@ -256,23 +254,51 @@ function renderTownHub() {
   const backSouth = document.getElementById('hub-back-south-btn');
   if (backSouth) backSouth.textContent = t('backToSouthGate');
   document.getElementById('south-title').textContent = t('southGateTitle');
+
+  const tierBar = document.getElementById('south-tier-bar');
+  if (tierBar) {
+    const tierBtns = SOUTH_GATE_TIERS.map(tier =>
+      `<button type="button" class="tier-pill ${appState.activeTier === tier.id ? 'active' : ''}" data-tier="${tier.id}">${pickText(tier.name)}</button>`
+    ).join('') +
+      `<button type="button" class="tier-pill ${appState.activeTier === 0 ? 'active' : ''}" data-tier="0">${t('allStagesTab')}</button>`;
+    tierBar.innerHTML = tierBtns;
+    tierBar.querySelectorAll('.tier-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sound.unlock();
+        sound.uiCursor();
+        appState.activeTier = Number(btn.dataset.tier);
+        renderTownHub();
+      });
+    });
+  }
+
   renderNftWalletBar();
 
   const roster = appState.nftWallet.list || [];
+  const visibleMaps = appState.activeTier === 0
+    ? SOUTH_GATE_MAPS
+    : SOUTH_GATE_MAPS.filter(m => m.tier === appState.activeTier);
   const southCards = document.getElementById('south-cards');
-  southCards.innerHTML = SOUTH_GATE_MAPS.map(s => {
+  southCards.innerHTML = visibleMaps.map(s => {
     const isCleared = appState.clearedMaps.has(s.id);
     const squad = selectedNftIds(s.id);
+    const tagHtml = (s.tags || []).map(tg => `<span class="stage-tag">${pickText(tg)}</span>`).join('');
+    const rfCount = (s.reinforcements || []).reduce((acc, w) => acc + w.units.length, 0);
+    const foeMeta = rfCount > 0
+      ? `${s.enemies.length}+${rfCount} ${getLang() === 'zh' ? '名守军' : 'Foes'}`
+      : `${s.enemies.length} ${getLang() === 'zh' ? '名守军' : 'Foes'}`;
     return `
     <div class="fe-panel south-card">
       <div class="map-card-top">
         <h3>${pickText(s.name)}</h3>
         <div class="map-badges">
+          <span class="badge badge-lv">${t('recLvLabel')} Lv.${s.recLevel}</span>
           <span class="badge badge-faction">${pickText(s.factionBadge)}</span>
           ${s.requiresPromoted ? `<span class="badge badge-bonus">${t('promotedBadge')}</span>` : ''}
           ${isCleared ? `<span class="badge badge-cleared">✓ ${t('clearedBadge')}</span>` : ''}
         </div>
       </div>
+      <div class="stage-tags">${tagHtml}</div>
       <p class="map-card-desc">${pickText(s.locationDesc)}</p>
       <div class="map-obj-box"><strong>${t('objectiveLabel')}:</strong> ${pickText(s.objectiveText)}</div>
       <div class="south-reward">${pickText(s.rewardText)}</div>
@@ -281,7 +307,7 @@ function renderTownHub() {
         ${renderNftClassColumns(roster, s, squad)}
       </div>
       <div class="map-card-foot">
-        <span class="map-size-meta">${pickText(s.requirementText)}</span>
+        <span class="map-size-meta">${s.grid[0].length}×${s.grid.length} · ${foeMeta} · ${s.maxTurns} ${t('turnLabel')}</span>
         <button class="fe-btn fe-btn-gold fe-btn-sm south-go-btn" data-map="${s.id}">${t('enterBattle')}</button>
       </div>
     </div>`;
@@ -344,6 +370,9 @@ function applyGameParty(list) {
   appState.nftWallet.list = Array.isArray(list) ? list : [];
   appState.nftWallet.status = 'ready';
   const owned = new Set(appState.nftWallet.list.map(n => n.tokenId));
+  SOUTH_GATE_MAPS.forEach(m => {
+    if (!appState.selectedSquads[m.id]) appState.selectedSquads[m.id] = [];
+  });
   Object.keys(appState.selectedSquads).forEach(mapId => {
     const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
     const deployable = id => owned.has(id) && !nftDeployBlock(nftByTokenId(id), mapDef);
@@ -403,12 +432,14 @@ function startBattle(mapId) {
     units.push(unit);
   });
 
-  // Spawn Human Enemies
+  // Spawn Human Enemies scaled to stage level / weapon
   for (const eSpec of mapDef.enemies) {
     const tpl = ENEMY_TEMPLATES[eSpec.template];
     if (!tpl) continue;
     units.push(createUnitInstance(eSpec.id, tpl, {
       faction: 'enemy',
+      level: eSpec.level ?? mapDef.recLevel,
+      weaponId: eSpec.weaponId,
       aiMode: eSpec.aiMode,
       x: eSpec.x,
       y: eSpec.y
@@ -1141,6 +1172,7 @@ async function startEnemyPhase() {
   updateBattleHud();
 
   await showPhaseBanner('enemy', appState.turn);
+  await spawnReinforcementsForTurn(appState.turn);
   await applyGatehouseHealing('enemy');
 
   const enemies = getLivingUnits(appState.units).filter(u => u.faction === 'enemy');
@@ -1191,6 +1223,67 @@ async function startEnemyPhase() {
   }
   appState.mode = 'idle';
   updateBattleHud();
+}
+
+
+async function spawnReinforcementsForTurn(turnNum) {
+  const waves = appState.mapDef?.reinforcements;
+  if (!Array.isArray(waves) || waves.length === 0) return;
+
+  for (const wave of waves) {
+    if (wave.turn !== turnNum) continue;
+    const spawned = [];
+    for (const rSpec of wave.units) {
+      if (appState.units.some(u => u.id === rSpec.id)) continue;
+      const tpl = ENEMY_TEMPLATES[rSpec.template];
+      if (!tpl) continue;
+      const moveType = CLASS_MOVE[tpl.classId]?.moveType || 'infantry';
+      const pos = findFreeSpawnTile(rSpec.x, rSpec.y, moveType);
+      if (!pos) continue;
+      const unit = createUnitInstance(rSpec.id, tpl, {
+        faction: 'enemy',
+        level: rSpec.level ?? appState.mapDef.recLevel,
+        weaponId: rSpec.weaponId,
+        aiMode: rSpec.aiMode || 'aggressive',
+        x: pos.x,
+        y: pos.y
+      });
+      appState.units.push(unit);
+      spawned.push(unit);
+    }
+
+    if (spawned.length > 0) {
+      renderer.focusTile(spawned[0].x, spawned[0].y, appState.map, false);
+      sound.uiPhase(false);
+      if (wave.message) showToast(pickText(wave.message), 3200);
+      for (const u of spawned) {
+        renderer.spawnFloatText(u.x, u.y, t('reinforceFloat'), '#ff7b82');
+      }
+      appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+      updateBattleHud();
+      await sleep(760);
+    }
+  }
+}
+
+function findFreeSpawnTile(prefX, prefY, moveType) {
+  const isFreePassable = (x, y) => {
+    if (!isInBounds(x, y, appState.map)) return false;
+    if (getUnitAt(appState.units, x, y)) return false;
+    return getMoveCost(appState.map.tiles[y][x], moveType) != null;
+  };
+  if (isFreePassable(prefX, prefY)) return { x: prefX, y: prefY };
+  for (let rad = 1; rad <= 3; rad++) {
+    for (let dy = -rad; dy <= rad; dy++) {
+      for (let dx = -rad; dx <= rad; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) !== rad) continue;
+        if (isFreePassable(prefX + dx, prefY + dy)) {
+          return { x: prefX + dx, y: prefY + dy };
+        }
+      }
+    }
+  }
+  return null;
 }
 
 async function applyGatehouseHealing(faction) {

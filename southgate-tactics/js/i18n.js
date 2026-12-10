@@ -54,6 +54,9 @@ export const STRINGS = {
     promotedBadge: '已转职',
     rewardLabel: '讨伐奖励',
     southGateTitle: '南门讨伐',
+    allStagesTab: '全部 9 关',
+    recLvLabel: '推荐',
+    reinforceFloat: '援军!',
     // HUD & Phase
     playerPhase: '我方阶段',
     enemyPhase: '敌方阶段',
@@ -199,6 +202,9 @@ export const STRINGS = {
     promotedBadge: 'Promoted',
     rewardLabel: 'Clear Reward',
     southGateTitle: 'South Gate',
+    allStagesTab: 'All 9 Stages',
+    recLvLabel: 'Rec.',
+    reinforceFloat: 'REINFORCE!',
     // HUD & Phase
     playerPhase: 'PLAYER PHASE',
     enemyPhase: 'ENEMY PHASE',

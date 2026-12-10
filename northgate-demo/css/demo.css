@@ -74,7 +74,7 @@ html, body {
 .title-screen {
   background:
     linear-gradient(180deg, rgba(10, 9, 18, 0.72) 0%, rgba(12, 10, 20, 0.56) 45%, rgba(8, 7, 14, 0.92) 100%),
-    url("../../assets/ui/login-bg.webp") center bottom / cover no-repeat;
+    url("../assets/ui/login-bg.webp") center bottom / cover no-repeat;
   justify-content: space-between;
 }
 
@@ -465,11 +465,14 @@ html, body {
   box-shadow: 0 0 22px rgba(224, 70, 70, 0.35);
 }
 .boss-hud img {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 6px;
   border: 1px solid #f59e0b;
-  image-rendering: pixelated;
+  object-fit: cover;
+  object-position: center top;
+  background: #14111c;
+  image-rendering: auto;
 }
 .boss-bar-wrap {
   width: 240px;
