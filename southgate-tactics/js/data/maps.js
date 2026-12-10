@@ -12,7 +12,7 @@
  *   # = Cliff (峭壁)
  */
 
-import { CODE_TO_TERRAIN } from './terrains.js';
+import { CODE_TO_TERRAIN } from './terrains.js?v=20261210c';
 
 export const SOUTH_GATE_MAPS = [
   {

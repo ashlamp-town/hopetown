@@ -8,7 +8,7 @@
  * - Zero old watercolor models, zero monsters/goblins.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261210c';
 
 export const CLASS_MOVE = {
   cavalier: { mov: 7, moveType: 'cavalry' },

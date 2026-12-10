@@ -14,11 +14,11 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js';
-import { getMoveCost, TERRAINS } from './data/terrains.js';
-import { createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js';
+} from '../lib/combat.js?v=20261210c';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261210c';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261210c';
+import { createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261210c';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261210c';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -30,8 +30,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js';
-import { parseMapGrid, SOUTH_GATE_MAPS } from './data/maps.js';
+} from './nft-loadout.js?v=20261210c';
+import { parseMapGrid, SOUTH_GATE_MAPS } from './data/maps.js?v=20261210c';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -42,11 +42,11 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js';
-import { decideEnemyAction } from './engine/ai.js';
-import { sound } from './engine/audio.js';
-import { MapRenderer } from './render/mapRenderer.js';
-import { BattleScenePlayer } from './render/battleScene.js';
+} from './engine/grid.js?v=20261210c';
+import { decideEnemyAction } from './engine/ai.js?v=20261210c';
+import { sound } from './engine/audio.js?v=20261210c';
+import { MapRenderer } from './render/mapRenderer.js?v=20261210c';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261210c';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
