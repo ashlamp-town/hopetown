@@ -9,8 +9,8 @@
  * - Enemies block passage
  */
 
-import { getMoveCost } from '../data/terrains.js?v=20261211a';
-import { getEffectiveStats } from '../../lib/combat.js?v=20261211a';
+import { getMoveCost } from '../data/terrains.js?v=20261211b';
+import { getEffectiveStats } from '../../lib/combat.js?v=20261211b';
 
 export const DIRS = [
   { dx: 0, dy: -1 },

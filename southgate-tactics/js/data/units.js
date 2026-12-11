@@ -5,7 +5,7 @@
  * Iron / Copper / Steel / Silver / Killer / Slayer weapons, and all 5 human enemy factions.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261211a';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261211b';
 
 export const CLASS_MOVE = {
   cavalier: { mov: 7, moveType: 'cavalry' },

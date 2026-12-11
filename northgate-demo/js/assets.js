@@ -130,10 +130,16 @@ window.PTD = window.PTD || {};
       "assets/ui/title-bg.webp",
       "assets/ui/login-bg.webp",
       "assets/v6/atlases/sword.png",
-      "assets/v6/portraits/sword.png",
-      "assets/units/mug-sword.webp",
+      "assets/units/portraits/leo.png",
+      "assets/vfx/hit-burst.png",
       "assets/motion/sword.webp",
-      "assets/fields/sword-run.webp"
+      "assets/fields/sword-run.webp",
+      "assets/fields/prologue-r1-vault.webp",
+      "assets/fields/prologue-r2-corridor.webp",
+      "assets/fields/prologue-r3-courtyard.webp",
+      "assets/motion/assassin-bow.png",
+      "assets/motion/assassin-blade.png",
+      "assets/motion/assassin-boss.png"
     ];
     STAGES.forEach((st) => {
       urls.push(st.bg);
@@ -142,7 +148,14 @@ window.PTD = window.PTD || {};
     Object.values(PTD.Field.specs).forEach((sp) => {
       urls.push(PTD.Field.spriteUrl(sp.spriteId));
     });
+    if (PTD.Maps) {
+      Object.values(PTD.Maps.PROP_CATALOG).forEach((p) => urls.push(p.url));
+    }
     Array.from(new Set(urls)).forEach(getImage);
+    // Preload Codex 12-frame action sheets (Bandits delivered + Prologue Assassins hot-swap ready!)
+    ["bandit-axe", "bandit-sword", "bandit-bow", "bandit-cav", "assassin-bow", "assassin-blade", "assassin-boss"].forEach((id) => {
+      getOptionalImage(`assets/motion/${id}.png`);
+    });
   }
 
   PTD.Assets = {

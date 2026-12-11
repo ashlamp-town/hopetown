@@ -14,18 +14,18 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261211a';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211a';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211a';
-import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211a';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211a';
+} from '../lib/combat.js?v=20261211b';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211b';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211b';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211b';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211b';
 import {
   beginBattleObservation,
   createDurabilityLedger,
   durabilityWriteback,
   observeUnits,
   recordRosterBaseline
-} from './durability-ledger.js?v=20261211a';
+} from './durability-ledger.js?v=20261211b';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -37,8 +37,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261211a';
-import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211a';
+} from './nft-loadout.js?v=20261211b';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211b';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -50,11 +50,11 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261211a';
-import { decideEnemyAction } from './engine/ai.js?v=20261211a';
-import { sound } from './engine/audio.js?v=20261211a';
-import { MapRenderer } from './render/mapRenderer.js?v=20261211a';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261211a';
+} from './engine/grid.js?v=20261211b';
+import { decideEnemyAction } from './engine/ai.js?v=20261211b';
+import { sound } from './engine/audio.js?v=20261211b';
+import { MapRenderer } from './render/mapRenderer.js?v=20261211b';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261211b';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));

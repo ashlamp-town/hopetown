@@ -21,6 +21,11 @@ window.PTD = window.PTD || {};
   bgmBattle.preload = "auto";
   bgmBattle.volume = bgmVol;
 
+  const bgmTown = new Audio("assets/audio/bgm-town.mp3");
+  bgmTown.loop = true;
+  bgmTown.preload = "auto";
+  bgmTown.volume = bgmVol * 0.85;
+
   let activeBgm = null;
 
   // Lightweight Audio pool for crisp overlapping WAV/OGG combat SFX
@@ -64,12 +69,13 @@ window.PTD = window.PTD || {};
   }
 
   function playBgm(which) {
-    const target = which === "battle" ? bgmBattle : bgmTitle;
-    const other = which === "battle" ? bgmTitle : bgmBattle;
-    if (!other.paused) {
-      other.pause();
-      other.currentTime = 0;
-    }
+    const target = which === "battle" ? bgmBattle : which === "town" ? bgmTown : bgmTitle;
+    [bgmTitle, bgmBattle, bgmTown].forEach((a) => {
+      if (a !== target && !a.paused) {
+        a.pause();
+        a.currentTime = 0;
+      }
+    });
     activeBgm = target;
     target.volume = muted ? 0 : which === "battle" ? bgmVol : bgmVol * 0.85;
     if (!muted) {
@@ -82,8 +88,10 @@ window.PTD = window.PTD || {};
     if (muted) {
       bgmTitle.volume = 0;
       bgmBattle.volume = 0;
+      bgmTown.volume = 0;
     } else {
       bgmTitle.volume = bgmVol * 0.85;
+      bgmTown.volume = bgmVol * 0.85;
       bgmBattle.volume = bgmVol;
       if (activeBgm && activeBgm.paused) activeBgm.play().catch(() => {});
     }
@@ -208,6 +216,20 @@ window.PTD = window.PTD || {};
     osc.stop(now + 0.17);
   }
 
+  function playEnemyAttack(attackKind, spriteId, isHeavy) {
+    if (attackKind === "bolt" || attackKind === "volley") {
+      playFileSfx("assets/audio/sfx/sfx-bow-shoot.ogg", 0.58);
+    } else if (spriteId && (spriteId.includes("cav") || spriteId.includes("boss") || spriteId.includes("armor"))) {
+      playFileSfx(isHeavy ? "assets/audio/sfx/sfx-lance-spin.ogg" : "assets/audio/sfx/sfx-swing-lance.ogg", 0.62);
+    } else if (spriteId && spriteId.includes("axe")) {
+      playFileSfx(isHeavy ? "assets/audio/sfx/sfx-axe-spin.ogg" : "assets/audio/sfx/sfx-swing-axe.ogg", 0.62);
+    } else if (spriteId && (spriteId.includes("thief") || spriteId.includes("assassin"))) {
+      playFileSfx("assets/audio/sfx/sfx-swing-dagger.ogg", 0.58);
+    } else {
+      playFileSfx("assets/audio/sfx/sfx-swing-sword.ogg", 0.55);
+    }
+  }
+
   function playJump(isDouble) {
     const ac = ensureWebAudio();
     if (!ac) return;
@@ -225,6 +247,91 @@ window.PTD = window.PTD || {};
     osc.stop(now + 0.11);
   }
 
+  // Endgame Assassin SFX: Shadowstep Blink Whoosh + Metallic Glint
+  function playShadowBlink(isAppear) {
+    playFileSfx("assets/audio/sfx/sfx-swing-dagger.ogg", isAppear ? 0.56 : 0.44);
+    const ac = ensureWebAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(isAppear ? 1180 : 540, now);
+    osc.frequency.exponentialRampToValueAtTime(isAppear ? 320 : 140, now + 0.16);
+    g.gain.setValueAtTime(sfxVol * 0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+    osc.connect(g).connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+    if (isAppear) {
+      const chime = ac.createOscillator();
+      const cg = ac.createGain();
+      chime.type = "sine";
+      chime.frequency.setValueAtTime(1760, now);
+      chime.frequency.exponentialRampToValueAtTime(2480, now + 0.12);
+      cg.gain.setValueAtTime(sfxVol * 0.14, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      chime.connect(cg).connect(ac.destination);
+      chime.start(now);
+      chime.stop(now + 0.15);
+    }
+  }
+
+  function playKunaiFan() {
+    playFileSfx("assets/audio/sfx/sfx-bow-shoot.ogg", 0.52);
+    const ac = ensureWebAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    [0, 0.045, 0.09].forEach((off, idx) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(920 + idx * 180, now + off);
+      osc.frequency.exponentialRampToValueAtTime(340, now + off + 0.08);
+      g.gain.setValueAtTime(sfxVol * 0.12, now + off);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.09);
+      osc.connect(g).connect(ac.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.1);
+    });
+  }
+
+  function playMineDetonate() {
+    playFileSfx("assets/audio/sfx/sfx-crit-hit.ogg", 0.62);
+    const ac = ensureWebAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const sub = ac.createOscillator();
+    const sg = ac.createGain();
+    sub.type = "sawtooth";
+    sub.frequency.setValueAtTime(190, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.24);
+    sg.gain.setValueAtTime(sfxVol * 0.34, now);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
+    sub.connect(sg).connect(ac.destination);
+    sub.start(now);
+    sub.stop(now + 0.28);
+  }
+
+  function playCloneSummon() {
+    playFileSfx("assets/audio/sfx/sfx-crit-glint.ogg", 0.72);
+    const ac = ensureWebAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    [440, 659.25, 987.77].forEach((freq, i) => {
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.04);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.34);
+      g.gain.setValueAtTime(sfxVol * 0.15, now + i * 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+      osc.connect(g).connect(ac.destination);
+      osc.start(now + i * 0.04);
+      osc.stop(now + 0.4);
+    });
+  }
+
   PTD.Audio = {
     unlock: ensureWebAudio,
     playBgm,
@@ -238,6 +345,11 @@ window.PTD = window.PTD || {};
     playLevelUp,
     playShield,
     playOrbPickup,
-    playJump
+    playEnemyAttack,
+    playJump,
+    playShadowBlink,
+    playKunaiFan,
+    playMineDetonate,
+    playCloneSummon
   };
 })(window.PTD);

@@ -152,7 +152,7 @@ export const STRINGS = {
     personalGoalLabel: '个人目标',
     noItemLeft: '无可用道具',
     unitActed: '已行动',
-    hintControls: '左键选择/移动 · 右键取消/查详情 · 拖拽平移镜头 · WASD/方向键移光标 · E 威胁范围 · Tab 切换未行动同伴'
+    hintControls: ''
   },
   en: {
     gameTitle: 'Hope Town',
@@ -300,7 +300,7 @@ export const STRINGS = {
     personalGoalLabel: 'Personal Goal',
     noItemLeft: 'No items remaining',
     unitActed: 'Done',
-    hintControls: 'Left-click: Select/Move · Right-click: Cancel/Inspect · Drag: Pan · WASD/Arrows: Cursor · E: Danger Zone · Tab: Next Ally'
+    hintControls: ''
   }
 };
 
