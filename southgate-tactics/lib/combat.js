@@ -15,6 +15,15 @@ export const WEAPON_TRIANGLE_MT = 1;
 export const WEAPON_TRIANGLE_HIT = 15;
 export const DOUBLE_ATTACK_THRESHOLD = 4;
 export const CRIT_MULTIPLIER = 3;
+/** 盗贼转职为刺客后，暴击伤害为五倍。 */
+export const ASSASSIN_CRIT_MULTIPLIER = 5;
+
+export function critMultiplierFor(unit) {
+  const classId = unit && (unit.classId || unit.classKey);
+  const promoted = !!(unit && unit.promoted);
+  if (classId === 'thief' && promoted) return ASSASSIN_CRIT_MULTIPLIER;
+  return CRIT_MULTIPLIER;
+}
 
 export const PROMOTION_BONUSES = {
   sword:    { maxHp: 4, str: 2, skl: 2, spd: 2, def: 2, con: 1, mov: 0, critBonus: 15 },
@@ -266,7 +275,7 @@ export function resolveCombat(attacker, defender, attackerTerrain = {}, defender
 
     const didHit = rollHit2RN(metrics.hit, rng);
     const didCrit = didHit && rollCrit1RN(metrics.crit, rng);
-    const rawDamage = didHit ? metrics.dmg * (didCrit ? CRIT_MULTIPLIER : 1) : 0;
+    const rawDamage = didHit ? metrics.dmg * (didCrit ? critMultiplierFor(actor) : 1) : 0;
 
     const targetHpBefore = isAtk ? defHp : atkHp;
     const actualDamage = Math.min(targetHpBefore, rawDamage);

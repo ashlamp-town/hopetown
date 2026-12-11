@@ -68,10 +68,13 @@ function nftOwnData(unit) {
   if (uses == null && equipped) uses = finite(equipped.uses);
   const rawPack = Array.isArray(u.pack) ? u.pack : [];
   const pack = [];
-  rawPack.forEach(row => {
+  rawPack.forEach((row, i) => {
     if (!row || typeof row !== 'object' || typeof row.id !== 'string') return;
     if (row.type && row.type !== 'weapon') return;
-    pack.push({ id: row.id, uses: finite(row.uses) });
+    const idx = finite(row.packIndex);
+    const item = { id: row.id, uses: finite(row.uses), packIndex: idx != null && idx >= 0 ? Math.floor(idx) : i };
+    if (row.rowId != null && row.rowId !== '') item.rowId = row.rowId;
+    pack.push(item);
   });
   return {
     level: finite(u.level),
@@ -85,6 +88,7 @@ function nftOwnData(unit) {
     def: finite(u.def),
     weaponId,
     weaponUses: uses,
+    equippedRowId: u.equippedRowId != null && u.equippedRowId !== '' ? u.equippedRowId : null,
     pack
   };
 }

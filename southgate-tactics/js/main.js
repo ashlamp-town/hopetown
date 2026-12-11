@@ -14,11 +14,18 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261210e';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261210e';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261210e';
-import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261210e';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261210e';
+} from '../lib/combat.js?v=20261211a';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211a';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211a';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211a';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211a';
+import {
+  beginBattleObservation,
+  createDurabilityLedger,
+  durabilityWriteback,
+  observeUnits,
+  recordRosterBaseline
+} from './durability-ledger.js?v=20261211a';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -30,8 +37,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261210e';
-import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261210e';
+} from './nft-loadout.js?v=20261211a';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211a';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -43,11 +50,11 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261210e';
-import { decideEnemyAction } from './engine/ai.js?v=20261210e';
-import { sound } from './engine/audio.js?v=20261210e';
-import { MapRenderer } from './render/mapRenderer.js?v=20261210e';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261210e';
+} from './engine/grid.js?v=20261211a';
+import { decideEnemyAction } from './engine/ai.js?v=20261211a';
+import { sound } from './engine/audio.js?v=20261211a';
+import { MapRenderer } from './render/mapRenderer.js?v=20261211a';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261211a';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -153,10 +160,23 @@ function renderNftWalletBar() {
 }
 
 
+// Durability lost in tactics battles, per NFT weapon slot; reported to the main game on exit.
+const durabilityLedger = createDurabilityLedger();
+
+function currentDurabilityWriteback() {
+  try {
+    (appState.units || []).forEach(unit => syncActiveLoadoutUses(unit));
+    return durabilityWriteback(durabilityLedger, appState.units);
+  } catch (e) {
+    return [];
+  }
+}
+
 function exitToSouthGateMap() {
+  const durability = currentDurabilityWriteback();
   try {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'hopetown-tactics-exit' }, '*');
+      window.parent.postMessage({ type: 'hopetown-tactics-exit', durability }, '*');
       return;
     }
   } catch (e) {}
@@ -368,6 +388,7 @@ let partySelectionPrimed = false;
 
 function applyGameParty(list) {
   appState.nftWallet.list = Array.isArray(list) ? list : [];
+  recordRosterBaseline(durabilityLedger, appState.nftWallet.list);
   appState.nftWallet.status = 'ready';
   const owned = new Set(appState.nftWallet.list.map(n => n.tokenId));
   SOUTH_GATE_MAPS.forEach(m => {
@@ -449,7 +470,9 @@ function startBattle(mapId) {
   appState.screen = 'battle';
   appState.mapDef = mapDef;
   appState.map = map;
+  observeUnits(durabilityLedger, appState.units);
   appState.units = units;
+  beginBattleObservation(durabilityLedger, units);
   appState.turn = 1;
   appState.phase = 'player';
   appState.mode = 'idle';
@@ -617,6 +640,7 @@ function renderUnitModalPack(unit) {
     return;
   }
   syncActiveLoadoutUses(unit);
+  observeUnits(durabilityLedger, [unit]);
   const loadout = unit.nftLoadout || [];
   const pack = loadout.filter(e => e.source === 'pack');
   const rows = loadout.map(entry => {
@@ -903,6 +927,7 @@ function openPackMenu(unit) {
   const list = document.getElementById('action-menu-list');
   list.innerHTML = '';
   syncActiveLoadoutUses(unit);
+  observeUnits(durabilityLedger, [unit]);
   const loadout = unit.nftLoadout || [];
   const head = document.createElement('div');
   head.className = 'pack-menu-head';
@@ -973,6 +998,7 @@ function useUnitItem(unit, item) {
     const restored = Math.min(unit.weapon.maxUses - unit.weapon.uses, 15);
     unit.weapon.uses = Math.min(unit.weapon.maxUses, unit.weapon.uses + 15);
     syncActiveLoadoutUses(unit);
+  observeUnits(durabilityLedger, [unit]);
     sound.uiHeal();
     renderer.spawnFloatText(unit.x, unit.y, `+${restored} USE`, '#ffe066');
     showToast(`${pickText(unit.weapon.name)} +${restored}`);
@@ -1088,6 +1114,7 @@ async function executeCombatExchange(attacker, defender) {
   }
   syncActiveLoadoutUses(attacker);
   syncActiveLoadoutUses(defender);
+  observeUnits(durabilityLedger, [attacker, defender]);
 
   // Handle retreats / defeats (no permadeath for player units!)
   for (const u of [attacker, defender]) {

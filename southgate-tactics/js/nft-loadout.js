@@ -5,9 +5,22 @@
  * stats (promotion bonus already included), current HP, equipped weapon (+ remaining uses)
  * and its small backpack (used weapons bound to that character).
  *
- * Nothing here writes back to the main game save or the server. Weapon swaps and durability
- * changes made in tactics live only inside the tactics session.
+ * Weapon swaps made here stay inside the tactics session and never change the main game.
+ * Durability (remaining uses) lost in tactics battles is reported back on exit
+ * (durability-ledger.js) so the same weapon on the same NFT can be repaired in the main town.
  */
+
+import { PROMOTION_BONUSES } from '../lib/combat.js?v=20261211a';
+import { CLASS_CURVE } from './data/units.js?v=20261211a';
+
+
+/** Constitution used by tactics enemies of this class: class base, plus promotion bonus if promoted. */
+function classConstitution(classId, promoted) {
+  const base = CLASS_CURVE[classId]?.base?.con;
+  const baseCon = typeof base === 'number' ? base : 7;
+  const promoCon = promoted ? (PROMOTION_BONUSES[classId]?.con || 0) : 0;
+  return baseCon + promoCon;
+}
 
 /** 名册显示顺序：剑士、弓箭手、重甲兵、骑士、盗贼、战士 (lib/data.js PARTY_ORDER) */
 export const NFT_CLASS_ORDER = ['sword', 'archer', 'armor', 'cavalier', 'thief', 'fighter'];
@@ -139,25 +152,30 @@ export function buildLoadout(nft) {
   if (!nft) return entries;
   const eq = mainGameWeapon(nft.weaponId);
   if (eq) {
-    entries.push({
+    const equippedEntry = {
       key: 'equipped',
       id: eq.id,
       uses: clampUses(nft.weaponUses, eq.maxUses),
       maxUses: eq.maxUses,
       source: 'equipped'
-    });
+    };
+    if (nft.equippedRowId != null && nft.equippedRowId !== '') equippedEntry.rowId = nft.equippedRowId;
+    entries.push(equippedEntry);
   }
   const pack = Array.isArray(nft.pack) ? nft.pack : [];
   pack.forEach((row, i) => {
     const base = row && mainGameWeapon(row.id);
     if (!base) return;
-    entries.push({
+    const packEntry = {
       key: `pack-${i}`,
       id: base.id,
       uses: clampUses(row.uses, base.maxUses),
       maxUses: base.maxUses,
-      source: 'pack'
-    });
+      source: 'pack',
+      packIndex: Number.isInteger(row.packIndex) && row.packIndex >= 0 ? row.packIndex : i
+    };
+    if (row.rowId != null && row.rowId !== '') packEntry.rowId = row.rowId;
+    entries.push(packEntry);
   });
   return entries;
 }
@@ -225,8 +243,8 @@ export function applyNftToUnit(unit, nft, chosenKey) {
     spd: num(nft.spd, unit.stats?.spd || 0),
     lck: num(nft.luck, unit.stats?.lck || 0),
     def: num(nft.def, unit.stats?.def || 0),
-    // Main game: AS = max(0, spd - weaponWt). con 0 makes the tactics formula identical.
-    con: 0
+    // Same constitution as enemies of this class (CLASS_CURVE base + promotion con).
+    con: classConstitution(nft.classKey || nft.classId || unit.classId, !!nft.promoted)
   };
 
   unit.nftLoadout = buildLoadout(nft);
