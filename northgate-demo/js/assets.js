@@ -94,7 +94,43 @@ window.PTD = window.PTD || {};
 
   const STAGES = PTD.Field.stages;
 
+  // Prologue-critical visuals that must be decoded before the player enters combat.
+  // Prefer these over later-campaign maps so a slow link does not stall on unused assets.
+  const PROLOGUE_CRITICAL_URLS = [
+    "assets/fields/prologue-r1-vault.webp",
+    "assets/fields/prologue-r2-corridor.webp",
+    "assets/fields/prologue-r3-courtyard.webp",
+    "assets/motion/sword.webp",
+    "assets/v6/atlases/sword.png",
+    "assets/fields/sword-run.webp",
+    "assets/units/portraits/leo.png",
+    "assets/units/portraits/assassin-boss.png",
+    "assets/motion/assassin-bow.png",
+    "assets/motion/assassin-blade.png",
+    "assets/motion/assassin-boss.png",
+    "assets/units/enemies/stand-assassin-blade-r.png",
+    "assets/units/enemies/stand-assassin-bow-r.png",
+    "assets/units/enemies/stand-assassin-boss-r.png",
+    "assets/props/prop-gothic-balcony.png",
+    "assets/props/prop-fg-foliage.png",
+    "assets/props/prop-fort-rampart.png",
+    "assets/ui/title-bg.webp",
+    "assets/ui/login-bg.webp",
+    "assets/vfx/hit-burst.png"
+  ];
+
+  // Known-optional / often-missing slots — never block the gate on these.
+  const PROLOGUE_OPTIONAL_URLS = [
+    "assets/motion/assassin-blade.webp",
+    "assets/motion/assassin-bow.webp",
+    "assets/vfx/shockwave.png",
+    "assets/vfx/slash-gold.png",
+    "assets/vfx/slash-enemy.png"
+  ];
+
   const cache = new Map();
+  let prologueReady = false;
+  let prologueReadyPromise = null;
 
   function getImage(url) {
     if (!url) return null;
@@ -106,6 +142,12 @@ window.PTD = window.PTD || {};
       cache.set(url, img);
     }
     return img;
+  }
+
+  function isImageReady(url) {
+    if (!url) return true;
+    const img = cache.get(url);
+    return !!(img && img.complete && img.naturalWidth > 0);
   }
 
   // Optional extra Codex-generated sprite slots (silently ignored if 404, auto-activated once added!)
@@ -125,22 +167,140 @@ window.PTD = window.PTD || {};
     return optionalStatus.get(url) === "ok" && img.naturalWidth > 0 ? img : null;
   }
 
-  function preloadAll() {
-    const urls = [
-      "assets/ui/title-bg.webp",
-      "assets/ui/login-bg.webp",
-      "assets/v6/atlases/sword.png",
-      "assets/units/portraits/leo.png",
-      "assets/vfx/hit-burst.png",
-      "assets/motion/sword.webp",
-      "assets/fields/sword-run.webp",
-      "assets/fields/prologue-r1-vault.webp",
-      "assets/fields/prologue-r2-corridor.webp",
-      "assets/fields/prologue-r3-courtyard.webp",
-      "assets/motion/assassin-bow.png",
-      "assets/motion/assassin-blade.png",
-      "assets/motion/assassin-boss.png"
-    ];
+  function decodeImage(img) {
+    if (!img) return Promise.resolve(false);
+    if (img.complete && img.naturalWidth > 0) {
+      if (typeof img.decode === "function") {
+        return img.decode().then(function () { return true; }).catch(function () { return true; });
+      }
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(false);
+  }
+
+  function loadRequiredImage(url, maxAttempts) {
+    maxAttempts = maxAttempts == null ? 6 : maxAttempts;
+    return new Promise(function (resolve) {
+      var attempt = 0;
+
+      function tryOnce() {
+        attempt += 1;
+        // Fresh Image on retry so a failed src can be requested again.
+        var img = cache.get(url);
+        if (!img || (img.complete && !img.naturalWidth)) {
+          img = new Image();
+          img.decoding = "async";
+          cache.set(url, img);
+        }
+
+        function succeed() {
+          decodeImage(img).then(function () { resolve(true); });
+        }
+
+        function fail() {
+          if (attempt >= maxAttempts) {
+            resolve(false);
+            return;
+          }
+          setTimeout(tryOnce, Math.min(2500, 350 * attempt));
+        }
+
+        if (img.complete && img.naturalWidth > 0) {
+          succeed();
+          return;
+        }
+
+        img.onload = succeed;
+        img.onerror = fail;
+        // Bust cache key only on retries after a failure so first load stays shareable.
+        img.src = attempt <= 1 ? url : url + (url.indexOf("?") >= 0 ? "&" : "?") + "_retry=" + attempt + "&t=" + Date.now();
+      }
+
+      tryOnce();
+    });
+  }
+
+  function loadOptionalImage(url) {
+    return new Promise(function (resolve) {
+      var img = getOptionalImage(url);
+      if (optionalStatus.get(url) === "missing") {
+        resolve(false);
+        return;
+      }
+      if (img && img.naturalWidth > 0) {
+        resolve(true);
+        return;
+      }
+      // getOptionalImage already kicked the request; wait briefly then settle.
+      var settled = false;
+      function finish(ok) {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      }
+      var cached = cache.get(url);
+      if (!cached) {
+        finish(false);
+        return;
+      }
+      if (cached.complete) {
+        finish(cached.naturalWidth > 0);
+        return;
+      }
+      cached.addEventListener("load", function () { finish(true); }, { once: true });
+      cached.addEventListener("error", function () { finish(false); }, { once: true });
+      setTimeout(function () { finish(optionalStatus.get(url) === "ok"); }, 8000);
+    });
+  }
+
+  function preloadPrologueCritical(onProgress) {
+    if (prologueReady) {
+      if (typeof onProgress === "function") onProgress(PROLOGUE_CRITICAL_URLS.length, PROLOGUE_CRITICAL_URLS.length);
+      return Promise.resolve(true);
+    }
+    if (prologueReadyPromise) return prologueReadyPromise;
+
+    var total = PROLOGUE_CRITICAL_URLS.length;
+    var settled = 0;
+
+    function tick() {
+      settled += 1;
+      if (typeof onProgress === "function") onProgress(settled, total);
+    }
+
+    prologueReadyPromise = Promise.all(
+      PROLOGUE_CRITICAL_URLS.map(function (url) {
+        return loadRequiredImage(url).then(function (ok) {
+          tick();
+          return ok;
+        });
+      })
+    ).then(function (results) {
+      var allOk = results.every(Boolean);
+      if (allOk) {
+        prologueReady = true;
+        // Optional assets fire-and-forget; never gate on them.
+        PROLOGUE_OPTIONAL_URLS.forEach(function (url) { loadOptionalImage(url); });
+        return true;
+      }
+      // Keep trying as a group rather than unlocking a black scene.
+      prologueReadyPromise = null;
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve(preloadPrologueCritical(onProgress));
+        }, 900);
+      });
+    });
+
+    return prologueReadyPromise;
+  }
+
+  function isPrologueReady() {
+    return prologueReady;
+  }
+
+  function preloadRest() {
+    const urls = [];
     STAGES.forEach((st) => {
       urls.push(st.bg);
       urls.push(PTD.Field.portraitUrl(st.boss.portraitId));
@@ -151,19 +311,35 @@ window.PTD = window.PTD || {};
     if (PTD.Maps) {
       Object.values(PTD.Maps.PROP_CATALOG).forEach((p) => urls.push(p.url));
     }
-    Array.from(new Set(urls)).forEach(getImage);
-    // Preload Codex 12-frame action sheets (Bandits delivered + Prologue Assassins hot-swap ready!)
-    ["bandit-axe", "bandit-sword", "bandit-bow", "bandit-cav", "assassin-bow", "assassin-blade", "assassin-boss"].forEach((id) => {
+    const criticalSet = new Set(PROLOGUE_CRITICAL_URLS);
+    Array.from(new Set(urls))
+      .filter((u) => u && !criticalSet.has(u))
+      .forEach(getImage);
+    ["bandit-axe", "bandit-sword", "bandit-bow", "bandit-cav"].forEach((id) => {
       getOptionalImage(`assets/motion/${id}.png`);
     });
+  }
+
+  function preloadAll() {
+    // Kick prologue-critical first; campaign maps wait until critical settles so they
+    // do not starve the vault/corridor/courtyard download on a slow link.
+    preloadPrologueCritical().then(function () {
+      preloadRest();
+    });
+    // Also start optional assassin sheets (png) via critical path already.
   }
 
   PTD.Assets = {
     V6_FRAMES,
     HEROES,
     STAGES,
+    PROLOGUE_CRITICAL_URLS,
     getImage,
     getOptionalImage,
+    isImageReady,
+    isPrologueReady,
+    preloadPrologueCritical,
+    preloadRest,
     preloadAll
   };
 })(window.PTD);

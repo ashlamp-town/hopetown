@@ -41,6 +41,13 @@ PTD.Game = (function (PTD) {
   canvas.height = Math.round(LH * dpr);
 
   const titleOverlay = document.getElementById("titleOverlay");
+  const assetLoadOverlay = document.getElementById("assetLoadOverlay");
+  const assetLoadFill = document.getElementById("assetLoadFill");
+  const assetLoadPct = document.getElementById("assetLoadPct");
+  const assetLoadHint = document.getElementById("assetLoadHint");
+  let assetsReady = false;
+  let pendingStartAdventure = false;
+  let roomBgWaitUrl = null;
   const townOverlay = document.getElementById("townOverlay");
   const hudLayer = document.getElementById("hudLayer");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -452,6 +459,14 @@ PTD.Game = (function (PTD) {
     activeSegments = PTD.Dungeon.getRoomSegments(room);
     PTD.Maps.preloadPropImages();
     PTD.Assets.getImage(bgUrl);
+    if (!PTD.Assets.isImageReady(bgUrl)) {
+      roomBgWaitUrl = bgUrl;
+      PTD.Dungeon.state.waitingForRoomBg = true;
+      PTD.Dungeon.state.fadeAlpha = Math.max(PTD.Dungeon.state.fadeAlpha || 0, 1);
+    } else {
+      if (roomBgWaitUrl === bgUrl) roomBgWaitUrl = null;
+      PTD.Dungeon.state.waitingForRoomBg = false;
+    }
 
     worldWidth = room.worldWidth;
     enemies.length = 0;
@@ -572,15 +587,86 @@ PTD.Game = (function (PTD) {
     }
   }
 
-  // Entry 1: Fresh Adventure starting with Starburst Pendant Prologue!
-  function startNewAdventure() {
+  function setAssetLoadProgress(settled, total) {
+    const pct = total ? Math.min(100, Math.round((settled / total) * 100)) : 0;
+    if (assetLoadFill) assetLoadFill.style.width = pct + "%";
+    if (assetLoadPct) assetLoadPct.textContent = pct + "%";
+    if (assetLoadHint) {
+      assetLoadHint.textContent = pct >= 100
+        ? "资源就绪，即将进入…"
+        : "正在加载序章地图、角色与战斗资源…";
+    }
+  }
+
+  function showAssetLoadOverlay(show) {
+    if (!assetLoadOverlay) return;
+    if (show) assetLoadOverlay.classList.remove("hidden");
+    else assetLoadOverlay.classList.add("hidden");
+  }
+
+  function notifyParentReady() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "ashlamp-northgate-ready" }, "*");
+      }
+    } catch (e) {}
+  }
+
+  function notifyParentLoading() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "ashlamp-northgate-loading" }, "*");
+      }
+    } catch (e) {}
+  }
+
+  // Tell the parent the demo is still alive while large images download,
+  // so a slow connection is not mistaken for a stuck iframe and reloaded.
+  notifyParentLoading();
+  const parentLoadingBeat = setInterval(() => {
+    if (assetsReady) {
+      clearInterval(parentLoadingBeat);
+      return;
+    }
+    notifyParentLoading();
+  }, 4000);
+
+  function beginAdventureNow() {
     PTD.Audio.unlock();
     PTD.Dungeon.stopExpedition();
     PTD.RPG.resetSave(false);
     launchPrologue();
   }
 
+  // Entry 1: Fresh Adventure starting with Starburst Pendant Prologue!
+  function startNewAdventure() {
+    if (!assetsReady || !PTD.Assets.isPrologueReady()) {
+      pendingStartAdventure = true;
+      showAssetLoadOverlay(true);
+      if (titleOverlay) titleOverlay.classList.add("hidden");
+      ensurePrologueAssets().then(() => {
+        if (pendingStartAdventure) {
+          pendingStartAdventure = false;
+          beginAdventureNow();
+        }
+      });
+      return;
+    }
+    beginAdventureNow();
+  }
+
   function launchPrologue() {
+    if (!assetsReady || !PTD.Assets.isPrologueReady()) {
+      pendingStartAdventure = true;
+      showAssetLoadOverlay(true);
+      ensurePrologueAssets().then(() => {
+        if (pendingStartAdventure) {
+          pendingStartAdventure = false;
+          launchPrologue();
+        }
+      });
+      return;
+    }
     PTD.Audio.unlock();
     PTD.Dungeon.stopExpedition();
     PTD.Audio.playBgm("battle");
@@ -593,10 +679,24 @@ PTD.Game = (function (PTD) {
     runLoot = { exp: 0, gold: 0, r: 0, b: 0, y: 0, g: 0 };
     refreshCombatStats(true);
     PTD.Dungeon.startExpedition("prologue");
+    showAssetLoadOverlay(false);
     loadDungeonRoom(0, "left");
     playDialogueThen(PTD.RPG.STORIES.prologue_intro, () => {
       mode = "playing";
       showStageBanner("序章 · 图 1/3", "金库火廊 · 星芒初解放", "王储星芒铜坠临时解放全技能！杀穿三幕追兵！");
+    });
+  }
+
+  function ensurePrologueAssets() {
+    return PTD.Assets.preloadPrologueCritical(setAssetLoadProgress).then((ok) => {
+      assetsReady = !!ok && PTD.Assets.isPrologueReady();
+      if (assetsReady) {
+        setAssetLoadProgress(1, 1);
+        notifyParentReady();
+        // Deferred campaign / unused maps so they never starve prologue downloads.
+        try { PTD.Assets.preloadRest(); } catch (e) {}
+      }
+      return assetsReady;
     });
   }
 
@@ -1834,6 +1934,26 @@ PTD.Game = (function (PTD) {
           dRun.fadeTarget = null;
           loadDungeonRoom(t.roomIdx, t.enterSide);
           dRun.fadeAlpha = 1;
+          // Hold the black cover until this room's background is decoded.
+          roomBgWaitUrl = activeStageDef && activeStageDef.bg ? activeStageDef.bg : null;
+          if (roomBgWaitUrl && !PTD.Assets.isImageReady(roomBgWaitUrl)) {
+            dRun.waitingForRoomBg = true;
+            PTD.Assets.getImage(roomBgWaitUrl);
+          } else {
+            dRun.waitingForRoomBg = false;
+            roomBgWaitUrl = null;
+          }
+        }
+        return;
+      } else if (dRun.waitingForRoomBg) {
+        dRun.fadeAlpha = 1;
+        if (roomBgWaitUrl && PTD.Assets.isImageReady(roomBgWaitUrl)) {
+          dRun.waitingForRoomBg = false;
+          roomBgWaitUrl = null;
+        } else if (roomBgWaitUrl) {
+          PTD.Assets.getImage(roomBgWaitUrl);
+        } else {
+          dRun.waitingForRoomBg = false;
         }
         return;
       } else if (dRun.fadeAlpha > 0) {
@@ -3092,8 +3212,22 @@ PTD.Game = (function (PTD) {
   document.getElementById("potBtnQ").addEventListener("click", useHpPotion);
   document.getElementById("potBtnE").addEventListener("click", useStPotion);
 
-  PTD.Assets.preloadAll();
+  // Hide title/battle until prologue-critical assets are decoded.
+  showAssetLoadOverlay(true);
+  if (titleOverlay) titleOverlay.classList.add("hidden");
+  if (hudLayer) hudLayer.classList.add("hidden");
+  setAssetLoadProgress(0, 1);
   refreshTitleButtons();
+  ensurePrologueAssets().then((ok) => {
+    if (!ok) return;
+    showAssetLoadOverlay(false);
+    if (pendingStartAdventure) {
+      pendingStartAdventure = false;
+      beginAdventureNow();
+    } else if (mode === "title" || mode === undefined || mode === "boot") {
+      returnToTitle();
+    }
+  });
   requestAnimationFrame(loop);
 
   return {

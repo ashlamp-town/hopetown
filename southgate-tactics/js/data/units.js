@@ -5,7 +5,7 @@
  * Iron / Copper / Steel / Silver / Killer / Slayer weapons, and all 5 human enemy factions.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261211b';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261211c';
 
 export const CLASS_MOVE = {
   cavalier: { mov: 7, moveType: 'cavalry' },
@@ -631,12 +631,7 @@ export function createUnitInstance(id, template, config) {
     chosenWeaponId = defaultWeaponForClassAndLevel(template.classId, level);
   }
 
-  const items = faction === 'player'
-    ? [
-        { id: 'salve', uses: 2, maxUses: 2 },
-        { id: 'oil', uses: 1, maxUses: 1 }
-      ]
-    : [];
+  const items = [];
 
   return {
     id,

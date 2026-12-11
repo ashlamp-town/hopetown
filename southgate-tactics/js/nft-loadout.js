@@ -10,8 +10,8 @@
  * (durability-ledger.js) so the same weapon on the same NFT can be repaired in the main town.
  */
 
-import { PROMOTION_BONUSES } from '../lib/combat.js?v=20261211b';
-import { CLASS_CURVE } from './data/units.js?v=20261211b';
+import { PROMOTION_BONUSES } from '../lib/combat.js?v=20261211c';
+import { CLASS_CURVE } from './data/units.js?v=20261211c';
 
 
 /** Constitution used by tactics enemies of this class: class base, plus promotion bonus if promoted. */

@@ -7,7 +7,7 @@
  * - Distinct faction rings, color grading for allies/enemies, boss crowns, HP bars & FE7 path arrow
  */
 
-import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261211b';
+import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261211c';
 
 export const TILE_SIZE = 56;
 

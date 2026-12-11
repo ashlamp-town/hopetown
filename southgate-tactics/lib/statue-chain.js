@@ -18,7 +18,7 @@ import {
   receiptFailed,
   requireProvider,
   waitForReceipt
-} from "./mint-chain.js?v=20261211b";
+} from "./mint-chain.js?v=20261211c";
 
 export { CHARACTER_NFT, STATUE_CONTRACT, ROBINHOOD_TESTNET };
 

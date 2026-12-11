@@ -14,18 +14,18 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261211b';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211b';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211b';
-import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211b';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211b';
+} from '../lib/combat.js?v=20261211c';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211c';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211c';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211c';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211c';
 import {
   beginBattleObservation,
   createDurabilityLedger,
   durabilityWriteback,
   observeUnits,
   recordRosterBaseline
-} from './durability-ledger.js?v=20261211b';
+} from './durability-ledger.js?v=20261211c';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -37,8 +37,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261211b';
-import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211b';
+} from './nft-loadout.js?v=20261211c';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211c';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -50,11 +50,11 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261211b';
-import { decideEnemyAction } from './engine/ai.js?v=20261211b';
-import { sound } from './engine/audio.js?v=20261211b';
-import { MapRenderer } from './render/mapRenderer.js?v=20261211b';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261211b';
+} from './engine/grid.js?v=20261211c';
+import { decideEnemyAction } from './engine/ai.js?v=20261211c';
+import { sound } from './engine/audio.js?v=20261211c';
+import { MapRenderer } from './render/mapRenderer.js?v=20261211c';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261211c';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -818,39 +818,7 @@ function openActionMenu(unit, showItems = false) {
     appState.mapDef.victoryType === 'survive_or_escape'
   );
 
-  if (showItems) {
-    const salve = unit.items.find(i => i.id === 'salve');
-    const oil = unit.items.find(i => i.id === 'oil');
-
-    if (salve && salve.uses > 0) {
-      const b = document.createElement('button');
-      b.className = 'action-item-btn';
-      b.innerHTML = `<span>🧪 ${t('itemHealName')} (${salve.uses})</span><small>${t('itemHealDesc')}</small>`;
-      b.onclick = () => useUnitItem(unit, salve);
-      list.appendChild(b);
-    }
-    if (oil && oil.uses > 0) {
-      const b = document.createElement('button');
-      b.className = 'action-item-btn';
-      b.innerHTML = `<span>🛢 ${t('itemRepairName')} (${oil.uses})</span><small>${t('itemRepairDesc')}</small>`;
-      b.onclick = () => useUnitItem(unit, oil);
-      list.appendChild(b);
-    }
-    if (list.children.length === 0) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'padding:6px 10px;font-size:12px;color:#b3bed8;';
-      empty.textContent = t('noItemLeft');
-      list.appendChild(empty);
-    }
-    const back = document.createElement('button');
-    back.className = 'action-item-btn';
-    back.textContent = `← ${t('actCancel')}`;
-    back.onclick = () => {
-      sound.uiCancel();
-      openActionMenu(unit, false);
-    };
-    list.appendChild(back);
-  } else {
+  {
     if (targets.length > 0) {
       const atkBtn = document.createElement('button');
       atkBtn.className = 'action-item-btn primary';
@@ -866,16 +834,6 @@ function openActionMenu(unit, showItems = false) {
       escBtn.onclick = () => performEscape(unit);
       list.appendChild(escBtn);
     }
-
-    const itemBtn = document.createElement('button');
-    itemBtn.className = 'action-item-btn';
-    const totalUses = unit.items.reduce((s, it) => s + it.uses, 0);
-    itemBtn.innerHTML = `<span>🎒 ${t('actItem')}</span><small>${totalUses}</small>`;
-    itemBtn.onclick = () => {
-      sound.uiSelect();
-      openActionMenu(unit, true);
-    };
-    list.appendChild(itemBtn);
 
     if (unit.faction === 'player' && unit.nftSourced) {
       const packBtn = document.createElement('button');

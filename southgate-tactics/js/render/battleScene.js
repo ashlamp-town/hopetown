@@ -7,8 +7,8 @@
  * - Official Hope Town battle-bg-*.webp pixel backdrops & OGG combat SFX
  */
 
-import { pickText, t } from '../i18n.js?v=20261211b';
-import { sound } from '../engine/audio.js?v=20261211b';
+import { pickText, t } from '../i18n.js?v=20261211c';
+import { sound } from '../engine/audio.js?v=20261211c';
 
 const spriteCache = new Map();
 function getImg(src) {

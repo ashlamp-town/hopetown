@@ -420,7 +420,8 @@ PTD.Dungeon = (() => {
     ambushTriggered: false,
     ambushWave: 0,
     fadeAlpha: 0,
-    fadeTarget: null
+    fadeTarget: null,
+    waitingForRoomBg: false
   };
 
   function getRooms() {
@@ -440,6 +441,7 @@ PTD.Dungeon = (() => {
     run.ambushWave = 0;
     run.fadeAlpha = 0;
     run.fadeTarget = null;
+    run.waitingForRoomBg = false;
     return getRooms()[0];
   }
 
@@ -447,6 +449,7 @@ PTD.Dungeon = (() => {
     run.active = false;
     run.fadeTarget = null;
     run.fadeAlpha = 0;
+    run.waitingForRoomBg = false;
   }
 
   function getRoom() {

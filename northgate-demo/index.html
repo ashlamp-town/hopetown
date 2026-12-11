@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>赞美明天 · 希望镇 — 序章抢先试玩版</title>
-  <link rel="stylesheet" href="css/demo.css?v=20261211b" />
+  <link rel="stylesheet" href="css/demo.css?v=20261211d" />
 </head>
 <body>
   <div class="viewport">
@@ -77,8 +77,22 @@
         </div>
       </div>
 
+
+      <!-- ASSET LOAD GATE (prologue-critical decode) -->
+      <div class="overlay asset-load-screen" id="assetLoadOverlay">
+        <div class="asset-load-wrap">
+          <div class="asset-load-kicker">HOPE TOWN // 序章资源</div>
+          <h2 class="asset-load-title">正在准备金库火夜…</h2>
+          <p class="asset-load-hint" id="assetLoadHint">正在加载序章地图、角色与战斗资源…</p>
+          <div class="asset-load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="asset-load-fill" id="assetLoadFill" style="width:0%"></div>
+          </div>
+          <p class="asset-load-pct" id="assetLoadPct">0%</p>
+        </div>
+      </div>
+
       <!-- TITLE SCREEN -->
-      <div class="overlay title-screen" id="titleOverlay">
+      <div class="overlay title-screen hidden" id="titleOverlay">
         <div class="title-head">
           <div class="title-kicker">PRAISE TOMORROW // 灰烬之前，远灯未至 · 序章抢先试玩版</div>
           <h1 class="title-logo">赞美明天 · 希望镇</h1>
@@ -230,16 +244,16 @@
       })();
     })();
   </script>
-  <script src="js/field.js?v=20261211b"></script>
-  <script src="js/rpg.js?v=20261211b"></script>
-  <script src="js/maps.js?v=20261211b"></script>
-  <script src="js/dungeon.js?v=20261211b"></script>
-  <script src="js/assets.js?v=20261211b"></script>
-  <script src="js/audio.js?v=20261211b"></script>
-  <script src="js/renderer.js?v=20261211b"></script>
-  <script src="js/vfx.js?v=20261211b"></script>
-  <script src="js/town.js?v=20261211b"></script>
-  <script src="js/game.js?v=20261211b"></script>
+  <script src="js/field.js?v=20261211d"></script>
+  <script src="js/rpg.js?v=20261211d"></script>
+  <script src="js/maps.js?v=20261211d"></script>
+  <script src="js/dungeon.js?v=20261211d"></script>
+  <script src="js/assets.js?v=20261211d"></script>
+  <script src="js/audio.js?v=20261211d"></script>
+  <script src="js/renderer.js?v=20261211d"></script>
+  <script src="js/vfx.js?v=20261211d"></script>
+  <script src="js/town.js?v=20261211d"></script>
+  <script src="js/game.js?v=20261211d"></script>
 
   <script>
     (function () {

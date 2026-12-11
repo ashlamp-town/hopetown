@@ -12,7 +12,7 @@
  *   # = Cliff (峭壁)
  */
 
-import { CODE_TO_TERRAIN } from './terrains.js?v=20261211b';
+import { CODE_TO_TERRAIN } from './terrains.js?v=20261211c';
 
 export const SOUTH_GATE_TIERS = [
   { id: 1, name: { zh: 'Ⅰ · 石门哨所 (Lv.3–10)',   en: 'I · Stonegate (Lv.3–10)' } },
