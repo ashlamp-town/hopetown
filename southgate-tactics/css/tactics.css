@@ -1811,3 +1811,30 @@ html, body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- 希望镇对话框皮肤：暮夜靛蓝 × 暖金提灯（替换纯蓝底面板，只改颜色/边框） ---------- */
+.fe-panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 236, 190, 0.018) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, rgba(34, 30, 46, 0.96) 0%, rgba(17, 15, 26, 0.97) 100%);
+  border-color: #d9a738;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 180, 0.28),
+    inset 0 0 0 2px rgba(14, 12, 20, 0.85),
+    0 8px 24px rgba(0, 0, 0, 0.55);
+}
+.fe-btn:not(.fe-btn-gold):not(.fe-btn-red):not(.active-toggle) {
+  background: linear-gradient(180deg, rgba(52, 46, 66, 0.96) 0%, rgba(28, 25, 40, 0.97) 100%);
+  border-color: #a8863e;
+}
+.town-tab, .tier-pill {
+  background: rgba(22, 19, 32, 0.85);
+  border-color: rgba(168, 134, 62, 0.55);
+}
+.nft-class-col, .nft-card, .nft-equip-btn, .nft-wallet-bar {
+  background: rgba(10, 8, 16, 0.5);
+}
+.badge-lv {
+  background: linear-gradient(180deg, rgba(58, 48, 34, 0.95) 0%, rgba(30, 25, 22, 0.96) 100%);
+}

@@ -172,8 +172,58 @@ function currentDurabilityWriteback() {
   }
 }
 
+// Mirror of the writeback in localStorage. The main game only receives the postMessage
+// when the player leaves through the hub's back button; if the page is reloaded or closed
+// while tactics is still open, the main game picks this mirror up on its next load so the
+// worn weapon still shows its lost durability at the smithy.
+const PENDING_DURABILITY_KEY = 'hopetown-tactics-durability-pending-v1';
+let tacticsExitSent = false;
+
+function currentLedgerAddress() {
+  try {
+    const raw = localStorage.getItem('ashlamp-authority-session-v1');
+    const row = raw ? JSON.parse(raw) : null;
+    return row && row.address ? String(row.address).toLowerCase() : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function pendingRowKey(row) {
+  const slot = row.slot === 'pack' ? 'pack' : 'equipped';
+  const which = row.rowId != null ? 'r' + row.rowId : 'i' + (row.packIndex ?? '');
+  return [row.tokenId, slot, which, row.weaponId].join('|');
+}
+
+function savePendingDurability() {
+  if (tacticsExitSent) return;
+  try {
+    const rows = currentDurabilityWriteback();
+    if (!rows.length) return;
+    const address = currentLedgerAddress();
+    let prev = null;
+    try { prev = JSON.parse(localStorage.getItem(PENDING_DURABILITY_KEY) || 'null'); } catch (e) { prev = null; }
+    const merged = new Map();
+    if (prev && Array.isArray(prev.rows) && String(prev.address || '') === address) {
+      prev.rows.forEach(r => { if (r && typeof r === 'object') merged.set(pendingRowKey(r), r); });
+    }
+    rows.forEach(r => {
+      const k = pendingRowKey(r);
+      const old = merged.get(k);
+      if (!old || !(Number(old.uses) <= Number(r.uses))) merged.set(k, r);
+    });
+    localStorage.setItem(PENDING_DURABILITY_KEY, JSON.stringify({ address, savedAt: Date.now(), rows: Array.from(merged.values()) }));
+  } catch (e) {}
+}
+
+window.addEventListener('pagehide', savePendingDurability);
+window.addEventListener('beforeunload', savePendingDurability);
+setInterval(savePendingDurability, 1500);
+
 function exitToSouthGateMap() {
   const durability = currentDurabilityWriteback();
+  savePendingDurability();
+  tacticsExitSent = true;
   try {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ type: 'hopetown-tactics-exit', durability }, '*');
