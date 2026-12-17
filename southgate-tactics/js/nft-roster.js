@@ -5,6 +5,7 @@
  */
 const SAVE_KEY = 'ashlamp-town-save-v1';
 const PARTY_MESSAGE = 'hopetown-party';
+const SESSION_PARTY_KEY = 'hopetown-tactics-party-cache-v1';
 
 const CLASS_TEMPLATE = {
   sword: 'leo',
@@ -132,22 +133,35 @@ export function rosterFromMessage(data) {
 export function readSavedGameParty() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return [];
-    return rosterFromGameSave(JSON.parse(raw));
-  } catch (e) {
-    return [];
-  }
+    if (raw) {
+      const fromSave = rosterFromGameSave(JSON.parse(raw));
+      if (fromSave.length > 0) return fromSave;
+    }
+  } catch (e) {}
+  try {
+    const cached = sessionStorage.getItem(SESSION_PARTY_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      return rosterFromMessage({ units: parsed });
+    }
+  } catch (e) {}
+  return [];
 }
 
 export function listenForGameParty(onParty) {
   window.addEventListener('message', event => {
+    if (event && event.origin && event.origin !== location.origin) return;
     const data = event && event.data;
     if (!data || data.type !== PARTY_MESSAGE) return;
-    onParty(rosterFromMessage(data));
+    const list = rosterFromMessage(data);
+    try {
+      sessionStorage.setItem(SESSION_PARTY_KEY, JSON.stringify(Array.isArray(data.units) ? data.units : []));
+    } catch (e) {}
+    onParty(list);
   });
   if (window.parent && window.parent !== window) {
     try {
-      window.parent.postMessage({ type: 'hopetown-party-request' }, '*');
+      window.parent.postMessage({ type: 'hopetown-party-request' }, location.origin);
     } catch (e) {}
   }
 }

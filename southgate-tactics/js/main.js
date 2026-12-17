@@ -2,10 +2,10 @@
  * Hope Town / 希望镇 — Main Tactics Controller
  *
  * Implements the full GBA Tactics loop:
- * Hope Town Hub -> Lead Selection -> Battle Deployment -> Opening Narrative ->
- * Player Phase (Select -> Range Preview -> Path Arrow -> Move -> Action Menu [Attack/Escape/Item/Wait]
- *   -> Battle Forecast -> Side-view Cut-in OR Fast Map Clash -> EXP/Level-Up -> Undo Move) ->
- * Enemy Phase (AI decision -> Smooth march -> Combat) -> Gatehouse Heal -> Victory / Defeat.
+ * South Gate Hub -> Squad Selection (up to 6) -> Battle Deployment -> Opening Narrative ->
+ * Player Phase (Select -> Range Preview -> Path Arrow -> Move -> Action Menu [Attack/Item/Wait]
+ *   -> Battle Forecast -> Side-view Cut-in OR Fast Map Clash -> Undo Move) ->
+ * Enemy Phase (Reinforcements -> AI decision -> Smooth march -> Combat) -> Gatehouse Heal -> Victory / Defeat.
  */
 
 import {
@@ -14,18 +14,18 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261211c';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261211c';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261211c';
-import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261211c';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261211c';
+} from '../lib/combat.js?v=20261217a';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261217a';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261217a';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261217a';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261217a';
 import {
   beginBattleObservation,
   createDurabilityLedger,
   durabilityWriteback,
   observeUnits,
   recordRosterBaseline
-} from './durability-ledger.js?v=20261211c';
+} from './durability-ledger.js?v=20261217a';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -37,8 +37,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261211c';
-import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261211c';
+} from './nft-loadout.js?v=20261217a';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261217a';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -50,11 +50,12 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261211c';
-import { decideEnemyAction } from './engine/ai.js?v=20261211c';
-import { sound } from './engine/audio.js?v=20261211c';
-import { MapRenderer } from './render/mapRenderer.js?v=20261211c';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261211c';
+} from './engine/grid.js?v=20261217a';
+import { decideEnemyAction } from './engine/ai.js?v=20261217a';
+import { sound } from './engine/audio.js?v=20261217a';
+import { MapRenderer } from './render/mapRenderer.js?v=20261217a';
+import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261217a';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261217a';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -63,17 +64,17 @@ function sleep(ms) {
 // ==================== GLOBAL APP STATE ====================
 const appState = {
   screen: 'town', // 'town' | 'battle'
+  activeTier: 1,  // 1 | 2 | 3 | 0 (all 9)
   clearedMaps: new Set(),
-  activeTier: 1, // 1 | 2 | 3 | 0 (all 9)
   selectedSquads: SOUTH_GATE_MAPS.reduce((acc, m) => { acc[m.id] = []; return acc; }, {}),
   nftWallet: {
     account: null,
-    status: 'disconnected', // disconnected | loading | ready | noWallet | error
+    status: 'disconnected',
     list: []
   },
   // Deployment-screen weapon choice per NFT (loadout key). Tactics session only; never written back.
   nftEquipChoice: {},
-  fullAnimations: true,
+  fullAnimations: fullPlayback(),
 
   // Active Battle State
   mapDef: null,
@@ -104,7 +105,7 @@ const battlePlayer = new BattleScenePlayer(
   document.getElementById('battle-canvas')
 );
 
-// ==================== HOPE TOWN HUB RENDERING (SOUTH GATE ONLY) ====================
+// ==================== HOPE TOWN HUB RENDERING (SOUTH GATE NFT) ====================
 const CLASS_LABEL_KEY = {
   sword: 'classSword',
   archer: 'classArcher',
@@ -118,17 +119,17 @@ function nftClassLabel(classKey) {
   return t(CLASS_LABEL_KEY[classKey] || 'classSword');
 }
 
+function nftClassLabelFor(lang, classKey) {
+  const key = CLASS_LABEL_KEY[classKey] || 'classSword';
+  const table = STRINGS[lang] || STRINGS.zh;
+  return table[key] || classKey;
+}
+
 function nftDisplayName(nft) {
   return {
     zh: `${nftClassLabelFor('zh', nft.classKey)} #${nft.tokenId}`,
     en: `${nftClassLabelFor('en', nft.classKey)} #${nft.tokenId}`
   };
-}
-
-function nftClassLabelFor(lang, classKey) {
-  const key = CLASS_LABEL_KEY[classKey] || 'classSword';
-  const table = STRINGS[lang] || STRINGS.zh;
-  return table[key] || classKey;
 }
 
 function ownedNftIds() {
@@ -159,7 +160,6 @@ function renderNftWalletBar() {
   bar.innerHTML = `<div class="nft-wallet-status">${status}</div>`;
 }
 
-
 // Durability lost in tactics battles, per NFT weapon slot; reported to the main game on exit.
 const durabilityLedger = createDurabilityLedger();
 
@@ -172,10 +172,7 @@ function currentDurabilityWriteback() {
   }
 }
 
-// Mirror of the writeback in localStorage. The main game only receives the postMessage
-// when the player leaves through the hub's back button; if the page is reloaded or closed
-// while tactics is still open, the main game picks this mirror up on its next load so the
-// worn weapon still shows its lost durability at the smithy.
+// Mirror of the writeback in localStorage (Audit #10: per-account bucket v2).
 const PENDING_DURABILITY_KEY = 'hopetown-tactics-durability-pending-v1';
 let tacticsExitSent = false;
 
@@ -203,16 +200,28 @@ function savePendingDurability() {
     const address = currentLedgerAddress();
     let prev = null;
     try { prev = JSON.parse(localStorage.getItem(PENDING_DURABILITY_KEY) || 'null'); } catch (e) { prev = null; }
-    const merged = new Map();
-    if (prev && Array.isArray(prev.rows) && String(prev.address || '') === address) {
-      prev.rows.forEach(r => { if (r && typeof r === 'object') merged.set(pendingRowKey(r), r); });
+    const accounts = {};
+    if (prev && prev.accounts && typeof prev.accounts === 'object') {
+      Object.keys(prev.accounts).forEach(k => {
+        const bucket = prev.accounts[k];
+        if (bucket && Array.isArray(bucket.rows) && bucket.rows.length) {
+          accounts[String(k).toLowerCase()] = { address: String(k).toLowerCase(), savedAt: bucket.savedAt || 0, rows: bucket.rows };
+        }
+      });
+    } else if (prev && Array.isArray(prev.rows) && prev.rows.length) {
+      const legacyAddr = String(prev.address || '').toLowerCase();
+      accounts[legacyAddr] = { address: legacyAddr, savedAt: prev.savedAt || 0, rows: prev.rows };
     }
+    const merged = new Map();
+    const mine = accounts[address];
+    if (mine) mine.rows.forEach(r => { if (r && typeof r === 'object') merged.set(pendingRowKey(r), r); });
     rows.forEach(r => {
       const k = pendingRowKey(r);
       const old = merged.get(k);
       if (!old || !(Number(old.uses) <= Number(r.uses))) merged.set(k, r);
     });
-    localStorage.setItem(PENDING_DURABILITY_KEY, JSON.stringify({ address, savedAt: Date.now(), rows: Array.from(merged.values()) }));
+    accounts[address] = { address, savedAt: Date.now(), rows: Array.from(merged.values()) };
+    localStorage.setItem(PENDING_DURABILITY_KEY, JSON.stringify({ v: 2, accounts }));
   } catch (e) {}
 }
 
@@ -316,15 +325,29 @@ function renderNftClassColumns(roster, mapDef, squad) {
   }).join('')}</div>`;
 }
 
+function renderPlaybackButton(id) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.textContent = appState.fullAnimations ? t('btnAnimFull') : t('btnAnimFast');
+  btn.setAttribute('aria-pressed', String(appState.fullAnimations));
+}
+
 function renderTownHub() {
+  renderPlaybackButton('hub-anim-btn');
+  const link = document.getElementById('arena-entry');
+  if (link) {
+    link.textContent = getLang() === 'zh' ? '演武对战' : 'PvP Arena';
+    link.href = 'arena.html?lang=' + getLang();
+  }
+  const backSouth = document.getElementById('hub-back-south-btn');
+  if (backSouth) backSouth.textContent = t('backToSouthGate');
   document.getElementById('hub-title').textContent = t('gameTitle');
   document.getElementById('hub-subtitle').textContent = t('gameSubTitle');
   document.getElementById('hub-lang-btn').textContent = t('langSwitch');
   document.getElementById('hub-mute-btn').textContent = sound.muted ? t('btnMuted') : t('btnMute');
-  const backSouth = document.getElementById('hub-back-south-btn');
-  if (backSouth) backSouth.textContent = t('backToSouthGate');
   document.getElementById('south-title').textContent = t('southGateTitle');
 
+  // Render compact 3-tier selector inside the single South Gate frame header
   const tierBar = document.getElementById('south-tier-bar');
   if (tierBar) {
     const tierBtns = SOUTH_GATE_TIERS.map(tier =>
@@ -348,6 +371,7 @@ function renderTownHub() {
   const visibleMaps = appState.activeTier === 0
     ? SOUTH_GATE_MAPS
     : SOUTH_GATE_MAPS.filter(m => m.tier === appState.activeTier);
+
   const southCards = document.getElementById('south-cards');
   southCards.innerHTML = visibleMaps.map(s => {
     const isCleared = appState.clearedMaps.has(s.id);
@@ -465,6 +489,7 @@ function showTownScreen() {
   document.getElementById('town-screen').classList.remove('hidden');
   document.getElementById('result-modal').classList.add('hidden');
   document.getElementById('unit-modal').classList.add('hidden');
+  savePendingDurability();
   renderTownHub();
   sound.playBgm('town');
 }
@@ -474,8 +499,8 @@ function startBattle(mapId) {
   const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
   const map = parseMapGrid(mapDef);
   const units = [];
-
   const chosenSquad = selectedNftIds(mapDef.id);
+
   if (!chosenSquad.length) {
     showToast(t('nftNeedSelect'));
     return;
@@ -488,6 +513,7 @@ function startBattle(mapId) {
     const tpl = templateId ? HERO_TEMPLATES[templateId] : null;
     if (!slot || !tpl || !nft) return;
     if (nftDeployBlock(nft, mapDef)) return;
+
     // Template only supplies portrait/sprites/move type; stats, level, HP and weapon come from the NFT.
     const unit = createUnitInstance(`p_nft_${tokenId}`, tpl, {
       faction: 'player',
@@ -503,7 +529,7 @@ function startBattle(mapId) {
     units.push(unit);
   });
 
-  // Spawn Human Enemies scaled to stage level / weapon
+  // Spawn Human Enemies scaled to stage level
   for (const eSpec of mapDef.enemies) {
     const tpl = ENEMY_TEMPLATES[eSpec.template];
     if (!tpl) continue;
@@ -523,6 +549,7 @@ function startBattle(mapId) {
   observeUnits(durabilityLedger, appState.units);
   appState.units = units;
   beginBattleObservation(durabilityLedger, units);
+  if (appState.fullAnimations) battlePlayer.preload(units);
   appState.turn = 1;
   appState.phase = 'player';
   appState.mode = 'idle';
@@ -583,7 +610,7 @@ function updateBattleHud() {
   dangerBtn.textContent = t('btnDanger');
   dangerBtn.classList.toggle('active-toggle', appState.showDangerZone);
 
-  document.getElementById('btn-anim').textContent = appState.fullAnimations ? t('btnAnimFull') : t('btnAnimFast');
+  renderPlaybackButton('btn-anim');
   document.getElementById('btn-mute').textContent = sound.muted ? t('btnMuted') : t('btnMute');
   document.getElementById('btn-lang').textContent = t('langSwitch');
   document.getElementById('btn-end-turn').textContent = t('btnEndTurn');
@@ -627,9 +654,9 @@ function updateCursorHud() {
   document.getElementById('uh-class').textContent = `${t(`class_${unit.classId}`)} · ${t('movShort')} ${getEffectiveStats(unit).mov}`;
 
   const badges = [];
-  if (unit.promoted) badges.push(`✦ ${t('promotedBadge')}`);
+  const showPromoted = unit.nftSourced ? unit.promoted : (unit.displayPromoted || unit.promoted);
+  if (showPromoted) badges.push(`✦ ${t('promotedBadge')}`);
   if (unit.isBoss) badges.push(`★ ${t('bossTag')}`);
-  if (unit.relicHolder) badges.push(`🗝 ${t('relicHolderTag')}`);
   if (unit.traitId === 'wind_step') badges.push(`⚡ ${t('traitWindStep')}`);
   if (unit.acted && unit.faction === 'player') badges.push(t('unitActed'));
   document.getElementById('uh-badges').textContent = badges.join(' ');
@@ -639,8 +666,11 @@ function updateCursorHud() {
   document.getElementById('uh-hp-num').textContent = `${unit.hp}/${unit.maxHp}`;
 
   const w = unit.weapon;
+  const effNote = (w && Array.isArray(w.effectiveVs) && w.effectiveVs.length > 0)
+    ? ` [${t('effTag')}:${w.effectiveVs.map(c => t(`class_${c}`)).join('/')}]`
+    : '';
   const wText = w
-    ? `${pickText(w.name)} (${t(`wtype_${w.type}`)}) ${w.uses}/${w.maxUses}`
+    ? `${pickText(w.name)} (${t(`wtype_${w.type}`)}) ${w.uses}/${w.maxUses}${effNote}`
     : (unit.nftSourced ? t('nftUnequipped') : '--');
   document.getElementById('uh-weapon').textContent = wText;
   document.getElementById('uh-inspect-btn').textContent = t('btnStatus');
@@ -731,9 +761,10 @@ function openUnitModal(unit) {
   const asVal = calcAttackSpeed(unit, unit.weapon);
   document.getElementById('um-portrait').src = unit.portrait;
   document.getElementById('um-name').textContent = pickText(unit.name);
+  const showPromoted = unit.nftSourced ? unit.promoted : (unit.displayPromoted || unit.promoted);
   document.getElementById('um-sub').textContent =
     `${t(unit.factionKey)} · ${t(`class_${unit.classId}`)} · ${t('lvShort')}.${unit.level}` +
-    (unit.promoted ? ` · ${t('promotedBadge')}` : '');
+    (showPromoted ? ` · ${t('promotedBadge')}` : '');
   document.getElementById('um-hp-line').textContent = `HP ${unit.hp} / ${unit.maxHp}`;
 
   const statCells = [
@@ -751,10 +782,13 @@ function openUnitModal(unit) {
     .join('');
 
   const w = unit.weapon;
+  const effTag = (w && Array.isArray(w.effectiveVs) && w.effectiveVs.length > 0)
+    ? ` · <span class="eff-pill">${t('effTag')}: ${w.effectiveVs.map(c => t(`class_${c}`)).join('/')}</span>`
+    : '';
   document.getElementById('um-weapon-box').innerHTML = w
     ? `<strong>${pickText(w.name)}</strong> [${t(`wtype_${w.type}`)}] — ` +
       `${t('dmgLabel')} ${w.mt} · ${t('hitLabel')} ${w.hit} · ${t('critLabel')} ${w.crit} · ` +
-      `Rng ${w.minRange}-${w.maxRange} · ${w.uses}/${w.maxUses}`
+      `Rng ${w.minRange}-${w.maxRange} · ${w.uses}/${w.maxUses}${effTag}`
     : (unit.nftSourced ? t('nftUnequipped') : '--');
 
   renderUnitModalPack(unit);
@@ -860,58 +894,41 @@ function openActionMenu(unit, showItems = false) {
   list.innerHTML = '';
 
   const targets = getAttackableTargetsFrom(unit, unit.x, unit.y, appState.units);
-  const terrainId = appState.map.tiles[unit.y][unit.x];
-  const onExit = TERRAINS[terrainId]?.isExit;
-  const canEscape = onExit && (
-    appState.mapDef.victoryType === 'boss_or_escape_all' ||
-    appState.mapDef.victoryType === 'escape_lead' ||
-    appState.mapDef.victoryType === 'survive_or_escape'
-  );
 
-  {
-    if (targets.length > 0) {
-      const atkBtn = document.createElement('button');
-      atkBtn.className = 'action-item-btn primary';
-      atkBtn.innerHTML = `<span>⚔ ${t('actAttack')}</span><small>${targets.length}</small>`;
-      atkBtn.onclick = () => enterTargetSelect(unit, targets);
-      list.appendChild(atkBtn);
-    }
-
-    if (canEscape) {
-      const escBtn = document.createElement('button');
-      escBtn.className = 'action-item-btn escape-act';
-      escBtn.innerHTML = `<span>🚩 ${t('actEscape')}</span>`;
-      escBtn.onclick = () => performEscape(unit);
-      list.appendChild(escBtn);
-    }
-
-    if (unit.faction === 'player' && unit.nftSourced) {
-      const packBtn = document.createElement('button');
-      packBtn.className = 'action-item-btn';
-      const packCount = (unit.nftLoadout || []).filter(e => e.source === 'pack').length;
-      packBtn.innerHTML = `<span>🗃 ${t('nftPackLabel')}</span><small>${packCount}</small>`;
-      packBtn.onclick = () => {
-        sound.uiSelect();
-        openActionMenu(unit, 'pack');
-      };
-      list.appendChild(packBtn);
-    }
-
-    const waitBtn = document.createElement('button');
-    waitBtn.className = 'action-item-btn';
-    waitBtn.innerHTML = `<span>🛡 ${t('actWait')}</span>`;
-    waitBtn.onclick = () => commitUnitWait(unit);
-    list.appendChild(waitBtn);
-
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'action-item-btn';
-    cancelBtn.innerHTML = `<span>↩ ${t('actCancel')}</span>`;
-    cancelBtn.onclick = () => {
-      sound.uiCancel();
-      cancelSelectionToIdle();
-    };
-    list.appendChild(cancelBtn);
+  if (targets.length > 0) {
+    const atkBtn = document.createElement('button');
+    atkBtn.className = 'action-item-btn primary';
+    atkBtn.innerHTML = `<span>⚔ ${t('actAttack')}</span><small>${targets.length}</small>`;
+    atkBtn.onclick = () => enterTargetSelect(unit, targets);
+    list.appendChild(atkBtn);
   }
+
+  if (unit.faction === 'player' && unit.nftSourced) {
+    const packBtn = document.createElement('button');
+    packBtn.className = 'action-item-btn';
+    const packCount = (unit.nftLoadout || []).filter(e => e.source === 'pack').length;
+    packBtn.innerHTML = `<span>🗃 ${t('nftPackLabel')}</span><small>${packCount}</small>`;
+    packBtn.onclick = () => {
+      sound.uiSelect();
+      openActionMenu(unit, 'pack');
+    };
+    list.appendChild(packBtn);
+  }
+
+  const waitBtn = document.createElement('button');
+  waitBtn.className = 'action-item-btn';
+  waitBtn.innerHTML = `<span>🛡 ${t('actWait')}</span>`;
+  waitBtn.onclick = () => commitUnitWait(unit);
+  list.appendChild(waitBtn);
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'action-item-btn';
+  cancelBtn.innerHTML = `<span>↩ ${t('actCancel')}</span>`;
+  cancelBtn.onclick = () => {
+    sound.uiCancel();
+    cancelSelectionToIdle();
+  };
+  list.appendChild(cancelBtn);
 
   // Position cleanly beside the unit without clipping off-screen
   const pos = renderer.tileToScreen(unit.x, unit.y);
@@ -997,30 +1014,19 @@ function useUnitItem(unit, item) {
   hideActionMenu();
   item.uses = Math.max(0, item.uses - 1);
   if (item.id === 'salve') {
-    const healed = Math.min(unit.maxHp - unit.hp, 12);
-    unit.hp = Math.min(unit.maxHp, unit.hp + 12);
+    const healAmt = Math.max(12, Math.round(unit.maxHp * 0.45));
+    const healed = Math.min(unit.maxHp - unit.hp, healAmt);
+    unit.hp = Math.min(unit.maxHp, unit.hp + healAmt);
     sound.uiHeal();
     renderer.spawnFloatText(unit.x, unit.y, `+${healed} HP`, '#69f0ae');
     showToast(`${pickText(unit.name)} ${t('itemHealName')} +${healed} HP`);
   } else if (item.id === 'oil' && unit.weapon) {
     const restored = Math.min(unit.weapon.maxUses - unit.weapon.uses, 15);
     unit.weapon.uses = Math.min(unit.weapon.maxUses, unit.weapon.uses + 15);
-    syncActiveLoadoutUses(unit);
-  observeUnits(durabilityLedger, [unit]);
     sound.uiHeal();
     renderer.spawnFloatText(unit.x, unit.y, `+${restored} USE`, '#ffe066');
     showToast(`${pickText(unit.weapon.name)} +${restored}`);
   }
-  finishUnitTurn(unit);
-}
-
-function performEscape(unit) {
-  hideActionMenu();
-  sound.uiHeal();
-  unit.escaped = true;
-  unit.acted = true;
-  renderer.spawnFloatText(unit.x, unit.y, t('actEscape'), '#ffe066');
-  showToast(`${pickText(unit.name)} ${t('escapedLog')}`);
   finishUnitTurn(unit);
 }
 
@@ -1067,7 +1073,7 @@ function openForecast(playerUnit, enemyUnit) {
   document.getElementById('fc-p-tri').innerHTML = triLabel(fc.attacker.triangle);
   document.getElementById('fc-p-hp').textContent = `${fc.attacker.hp} → ${fc.attacker.projectedHp}`;
   document.getElementById('fc-p-dmg').innerHTML =
-    `${fc.attacker.dmg}${fc.attacker.double ? `<span class="double-pill">×2</span>` : ''}`;
+    `${fc.attacker.dmg}${fc.attacker.double ? `<span class="double-pill">×2</span>` : ''}${fc.attacker.effectiveBonus ? `<span class="eff-pill">${t('effTag')}</span>` : ''}`;
   document.getElementById('fc-p-hit').textContent = `${fc.attacker.hit}%`;
   document.getElementById('fc-p-crit').textContent = `${fc.attacker.crit}%`;
 
@@ -1079,7 +1085,7 @@ function openForecast(playerUnit, enemyUnit) {
   document.getElementById('fc-e-hp').textContent = `${fc.defender.hp} → ${fc.defender.projectedHp}`;
   if (fc.defender.canCounter) {
     document.getElementById('fc-e-dmg').innerHTML =
-      `${fc.defender.dmg}${fc.defender.double ? `<span class="double-pill">×2</span>` : ''}`;
+      `${fc.defender.dmg}${fc.defender.double ? `<span class="double-pill">×2</span>` : ''}${fc.defender.effectiveBonus ? `<span class="eff-pill">${t('effTag')}</span>` : ''}`;
     document.getElementById('fc-e-hit').textContent = `${fc.defender.hit}%`;
     document.getElementById('fc-e-crit').textContent = `${fc.defender.crit}%`;
   } else {
@@ -1114,7 +1120,8 @@ async function executeCombatExchange(attacker, defender) {
 
   if (appState.fullAnimations) {
     const bgUrl = dTerr.battleBg || appState.mapDef.battleBg;
-    await battlePlayer.play({ attacker, defender, result, bgUrl });
+    const landscape = campaignLandscape(appState.mapDef, dTerr);
+    await battlePlayer.play({ attacker, defender, result, bgUrl, landscape });
     applyCombatResult(attacker, defender, result);
   } else {
     await playFastMapCombat(attacker, defender, result);
@@ -1123,6 +1130,7 @@ async function executeCombatExchange(attacker, defender) {
   syncActiveLoadoutUses(attacker);
   syncActiveLoadoutUses(defender);
   observeUnits(durabilityLedger, [attacker, defender]);
+  savePendingDurability();
 
   // Handle retreats / defeats (no permadeath for player units!)
   for (const u of [attacker, defender]) {
@@ -1260,7 +1268,6 @@ async function startEnemyPhase() {
   updateBattleHud();
 }
 
-
 async function spawnReinforcementsForTurn(turnNum) {
   const waves = appState.mapDef?.reinforcements;
   if (!Array.isArray(waves) || waves.length === 0) return;
@@ -1284,6 +1291,7 @@ async function spawnReinforcementsForTurn(turnNum) {
         y: pos.y
       });
       appState.units.push(unit);
+      if (appState.fullAnimations) battlePlayer.preload([unit]);
       spawned.push(unit);
     }
 
@@ -1340,10 +1348,6 @@ async function applyGatehouseHealing(faction) {
 // ==================== VICTORY / DEFEAT EVALUATION ====================
 function checkTurnLimitAndSurvive() {
   const def = appState.mapDef;
-  if (def.victoryType === 'survive_or_escape' && appState.turn > def.surviveTurns) {
-    triggerBattleEnd(true);
-    return true;
-  }
   if (appState.turn > def.maxTurns) {
     triggerBattleEnd(false);
     return true;
@@ -1354,47 +1358,28 @@ function checkTurnLimitAndSurvive() {
 function checkVictoryOrDefeat() {
   const def = appState.mapDef;
   const alivePlayers = getLivingUnits(appState.units).filter(u => u.faction === 'player');
-  const escapedPlayers = appState.units.filter(u => u.faction === 'player' && u.escaped);
-  const lead = appState.units.find(u => u.faction === 'player' && u.isLead);
   const boss = appState.units.find(u => u.faction === 'enemy' && u.isBoss);
   const aliveEnemies = getLivingUnits(appState.units).filter(u => u.faction === 'enemy');
 
-  // Defeat conditions first
-  if (def.protectLeadRelic && lead && lead.retreated) {
-    triggerBattleEnd(false);
-    return true;
-  }
-  if ((def.victoryType === 'escape_lead' || def.victoryType === 'survive_or_escape') && lead && lead.retreated) {
-    triggerBattleEnd(false);
-    return true;
-  }
-  if (alivePlayers.length === 0 && escapedPlayers.length === 0) {
+  // Defeat condition: all deployed player units retreated
+  if (alivePlayers.length === 0) {
     triggerBattleEnd(false);
     return true;
   }
 
   // Victory conditions
+  const bosses = appState.units.filter(u => u.faction === 'enemy' && u.isBoss);
+  const allBossesDefeated = bosses.length > 0 && bosses.every(b => b.retreated);
   const bossDefeated = boss && boss.retreated;
   const allEnemiesDefeated = aliveEnemies.length === 0;
 
-  if (def.victoryType === 'defeat_boss') {
+  if (def.victoryType === 'defeat_all_bosses') {
+    if (allBossesDefeated || allEnemiesDefeated) {
+      triggerBattleEnd(true);
+      return true;
+    }
+  } else if (def.victoryType === 'defeat_boss') {
     if (bossDefeated || allEnemiesDefeated) {
-      triggerBattleEnd(true);
-      return true;
-    }
-  } else if (def.victoryType === 'boss_or_escape_all') {
-    const allRemainingEscaped = alivePlayers.length === 0 && escapedPlayers.length > 0;
-    if (bossDefeated || allEnemiesDefeated || allRemainingEscaped) {
-      triggerBattleEnd(true);
-      return true;
-    }
-  } else if (def.victoryType === 'escape_lead') {
-    if ((lead && lead.escaped) || allEnemiesDefeated) {
-      triggerBattleEnd(true);
-      return true;
-    }
-  } else if (def.victoryType === 'survive_or_escape') {
-    if ((lead && lead.escaped) || bossDefeated || allEnemiesDefeated) {
       triggerBattleEnd(true);
       return true;
     }
@@ -1415,14 +1400,11 @@ function triggerBattleEnd(isVictory) {
   } else {
     sound.playSfx('koFall', 0.55);
   }
+  savePendingDurability();
 
   document.getElementById('res-crest').textContent = isVictory ? '☀' : '❖';
   document.getElementById('res-title').textContent = isVictory ? t('victoryTitle') : t('defeatTitle');
-  const rewardNote = (isVictory && appState.mapDef.rewardText)
-    ? ` — ${pickText(appState.mapDef.rewardText)}`
-    : '';
-  document.getElementById('res-sub').textContent =
-    (isVictory ? t('victorySub') : t('defeatSub')) + rewardNote;
+  document.getElementById('res-sub').textContent = isVictory ? t('victorySub') : t('defeatSub');
   document.getElementById('res-metrics').innerHTML = `
     <div class="res-metric-box"><span>${t('turnsUsed')}</span><strong>${appState.turn}</strong></div>
     <div class="res-metric-box"><span>${t('foesDefeated')}</span><strong>${appState.foesDefeated}</strong></div>
@@ -1769,12 +1751,6 @@ document.getElementById('hub-lang-btn').addEventListener('click', () => {
   renderTownHub();
 });
 
-document.getElementById('hub-mute-btn').addEventListener('click', () => {
-  sound.unlock();
-  sound.toggleMute();
-  renderTownHub();
-});
-
 const hubBackSouth = document.getElementById('hub-back-south-btn');
 if (hubBackSouth) {
   hubBackSouth.addEventListener('click', () => {
@@ -1783,6 +1759,12 @@ if (hubBackSouth) {
     exitToSouthGateMap();
   });
 }
+
+document.getElementById('hub-mute-btn').addEventListener('click', () => {
+  sound.unlock();
+  sound.toggleMute();
+  renderTownHub();
+});
 
 document.getElementById('btn-lang').addEventListener('click', () => {
   toggleLang();
@@ -1800,10 +1782,21 @@ document.getElementById('btn-mute').addEventListener('click', () => {
   updateBattleHud();
 });
 
-document.getElementById('btn-anim').addEventListener('click', () => {
+function switchPlayback() {
   appState.fullAnimations = !appState.fullAnimations;
+  savePlayback(appState.fullAnimations);
+  if (appState.fullAnimations && appState.screen === 'battle') battlePlayer.preload(appState.units);
   sound.uiCursor();
-  updateBattleHud();
+  renderPlaybackButton('hub-anim-btn');
+  renderPlaybackButton('btn-anim');
+}
+document.getElementById('btn-anim').addEventListener('click', switchPlayback);
+document.getElementById('hub-anim-btn').addEventListener('click', switchPlayback);
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  appState.fullAnimations = fullPlayback();
+  renderPlaybackButton('hub-anim-btn');
+  renderPlaybackButton('btn-anim');
 });
 
 document.getElementById('btn-danger').addEventListener('click', () => {
@@ -1864,7 +1857,9 @@ function frame(timeMs) {
   requestAnimationFrame(frame);
 }
 
+if (new URLSearchParams(location.search).get('lang') === 'en') toggleLang();
 renderTownHub();
 requestAnimationFrame(frame);
 listenForGameParty(applyGameParty);
 applyGameParty(readSavedGameParty());
+

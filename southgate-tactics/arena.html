@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>希望镇 · 演武对战 / Hope Town · PvP Arena</title>
+<link rel="stylesheet" href="css/tactics.css?v=20261217a"><link rel="stylesheet" href="css/arena.css?v=20261217a">
+</head>
+<body>
+<div id="shell"><header id="nav"></header><div id="status" role="status"></div><main id="page"></main></div>
+<div id="flash" role="status"></div>
+<dialog id="modal"></dialog>
+<div id="battle-overlay" class="battle-overlay hidden">
+        <div class="battle-stage-frame">
+          <canvas id="battle-canvas"></canvas>
+
+          <div class="bs-hud-bar">
+            <div class="bs-plate bs-left">
+              <div class="bs-plate-top">
+                <strong id="bs-left-name"></strong>
+                <span id="bs-left-weapon" class="bs-wep"></span>
+              </div>
+              <div id="bs-left-stats" class="bs-stats"></div>
+              <div class="bs-hp-wrap">
+                <span class="bs-hp-lbl">HP</span>
+                <div class="bs-hp-track"><div id="bs-left-hp-bar" class="bs-hp-bar enemy"></div></div>
+                <span id="bs-left-hp-num" class="bs-hp-num"></span>
+              </div>
+            </div>
+
+            <div class="bs-plate bs-right">
+              <div class="bs-plate-top">
+                <strong id="bs-right-name"></strong>
+                <span id="bs-right-weapon" class="bs-wep"></span>
+              </div>
+              <div id="bs-right-stats" class="bs-stats"></div>
+              <div class="bs-hp-wrap">
+                <span class="bs-hp-lbl">HP</span>
+                <div class="bs-hp-track"><div id="bs-right-hp-bar" class="bs-hp-bar player"></div></div>
+                <span id="bs-right-hp-num" class="bs-hp-num"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+<script type="module" src="js/pvp/entry.js?v=20261217a"></script>
+</body></html>

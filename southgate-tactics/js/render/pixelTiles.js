@@ -1,3 +1,4 @@
+import {valleyFrame} from './valley.js?v=20261217a';
 /**
  * Hope Town / 希望镇 — Authentic GBA 16-Bit Pixel-Art Auto-Tiled Terrain Engine
  *
@@ -84,7 +85,7 @@ function tileAt(map, x, y) {
 }
 
 function isRoadLike(id) {
-  return id === 'road' || id === 'bridge' || id === 'gate' || id === 'exit';
+  return id === 'ford' || id === 'road' || id === 'bridge' || id === 'gate' || id === 'exit';
 }
 
 function drawGrassBase(ctx, ox, oy, gx, gy) {
@@ -394,6 +395,7 @@ function drawGatehouseTile(ctx, ox, oy, gx, gy, map, frame) {
  * Bake 3 animated pixel-art terrain canvases for a map.
  */
 export function bakeMapTerrainFrames(map) {
+  if(map.carts)return [valleyFrame(map)];
   const frames = [];
   for (let f = 0; f < 3; f++) {
     const c = document.createElement('canvas');

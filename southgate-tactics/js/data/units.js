@@ -5,7 +5,7 @@
  * Iron / Copper / Steel / Silver / Killer / Slayer weapons, and all 5 human enemy factions.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261211c';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261217a';
 
 export const CLASS_MOVE = {
   cavalier: { mov: 7, moveType: 'cavalry' },
@@ -42,6 +42,7 @@ export const WEAPONS = {
   copper_lance: { id: 'copper_lance', name: { zh: '铜枪', en: 'Copper Lance' },   type: 'lance',  mt: 9,  hit: 78, crit: 0,  wt: 9,  minRange: 1, maxRange: 1, maxUses: 38 },
   copper_axe:   { id: 'copper_axe',   name: { zh: '铜斧', en: 'Copper Axe' },     type: 'axe',    mt: 9,  hit: 74, crit: 5,  wt: 9,  minRange: 1, maxRange: 1, maxUses: 34 },
   copper_bow:   { id: 'copper_bow',   name: { zh: '铜弓', en: 'Copper Bow' },     type: 'bow',    mt: 8,  hit: 83, crit: 8,  wt: 6,  minRange: 2, maxRange: 2, maxUses: 34 },
+  copper_dagger:{ id: 'copper_dagger',name: { zh: '铜双匕', en: 'Copper Daggers' }, type: 'dagger', mt: 6, hit: 94, crit: 14, wt: 3, minRange: 1, maxRange: 1, maxUses: 38 },
   bounty_dagger:{ id: 'bounty_dagger',name: { zh: '淬刃短匕', en: 'Hunter Dagger' }, type: 'dagger', mt: 7, hit: 92, crit: 15, wt: 4, minRange: 1, maxRange: 1, maxUses: 36 },
 
   // Steel Tier (Lv.15–25)
@@ -64,19 +65,14 @@ export const WEAPONS = {
   killer_lance: { id: 'killer_lance', name: { zh: '必杀枪', en: 'Killer Lance' }, type: 'lance',  mt: 10, hit: 74, crit: 30, wt: 9,  minRange: 1, maxRange: 1, maxUses: 22 },
   killer_axe:   { id: 'killer_axe',   name: { zh: '必杀斧', en: 'Killer Axe' },   type: 'axe',    mt: 11, hit: 70, crit: 30, wt: 11, minRange: 1, maxRange: 1, maxUses: 22 },
   killer_bow:   { id: 'killer_bow',   name: { zh: '必杀弓', en: 'Killer Bow' },   type: 'bow',    mt: 9,  hit: 78, crit: 30, wt: 7,  minRange: 2, maxRange: 2, maxUses: 22 },
+  killer_dagger:{ id: 'killer_dagger',name: { zh: '必杀双匕', en: 'Killer Daggers' }, type: 'dagger', mt: 8, hit: 90, crit: 30, wt: 4, minRange: 1, maxRange: 1, maxUses: 24 },
 
   // Slayer / Special-Effect Tier (2x Weapon Might vs target class!)
   slayer_armor:       { id: 'slayer_armor',       name: { zh: '破甲剑', en: 'Armorslayer' },  type: 'sword', mt: 8,  hit: 82, crit: 0, wt: 10, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['armor'] },
   slayer_armor_lance: { id: 'slayer_armor_lance', name: { zh: '破甲枪', en: 'Heavy Spear' },  type: 'lance', mt: 9,  hit: 74, crit: 0, wt: 12, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['armor'] },
   slayer_lance:       { id: 'slayer_lance',       name: { zh: '破枪剑', en: 'Horseslayer' },  type: 'sword', mt: 9,  hit: 82, crit: 0, wt: 10, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['cavalier'] },
   slayer_sword:       { id: 'slayer_sword',       name: { zh: '破剑斧', en: 'Swordreaver' },  type: 'axe',   mt: 11, hit: 80, crit: 5, wt: 13, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['sword'] },
-  slayer_axe:         { id: 'slayer_axe',         name: { zh: '破斧枪', en: 'Axereaver' },    type: 'lance', mt: 10, hit: 80, crit: 0, wt: 11, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['fighter'] },
-
-  // Signature / game-only weapons kept for heroes & companions
-  whitewood_bow: { id: 'whitewood_bow', name: { zh: '白木长弓', en: 'Whitewood Longbow' }, type: 'bow', mt: 7, hit: 88, crit: 10, wt: 5, minRange: 2, maxRange: 2, maxUses: 30 },
-  cross_lance:   { id: 'cross_lance',   name: { zh: '十字盾铁枪', en: 'Cross-Guard Lance' }, type: 'lance', mt: 8, hit: 84, crit: 5, wt: 8, minRange: 1, maxRange: 1, maxUses: 35 },
-  rider_lance:   { id: 'rider_lance',   name: { zh: '骑枪', en: 'Rider Lance' }, type: 'lance', mt: 8, hit: 80, crit: 5, wt: 9, minRange: 1, maxRange: 1, maxUses: 35 },
-  felling_axe:   { id: 'felling_axe',   name: { zh: '伐木斧', en: 'Felling Axe' }, type: 'axe', mt: 9, hit: 72, crit: 8, wt: 10, minRange: 1, maxRange: 1, maxUses: 30 },
+  slayer_axe:         { id: 'slayer_axe',         name: { zh: '破斧枪', en: 'Axereaver' },    type: 'lance', mt: 10, hit: 80, crit: 0, wt: 11, minRange: 1, maxRange: 1, maxUses: 20, effectiveVs: ['fighter'] }
 };
 
 export function normalizeWeaponId(rawId) {
@@ -117,6 +113,40 @@ export function defaultWeaponForClassAndLevel(classId, level) {
   if (tier === 'steel') return 'steel_axe';
   if (tier === 'copper') return 'copper_axe';
   return 'iron_axe';
+}
+
+export const HERO_ORDER = ['leo', 'sylvie', 'marta', 'theodore', 'nicole', 'barton'];
+
+export const CLASS_WEAPON_POOL = {
+  sword:    ['sun_blade', 'iron_sword', 'copper_sword', 'steel_sword', 'silver_sword', 'shadow_blade', 'killer_sword', 'slayer_armor', 'slayer_lance'],
+  archer:   ['iron_bow', 'copper_bow', 'steel_bow', 'silver_bow', 'killer_bow'],
+  armor:    ['iron_lance', 'copper_lance', 'steel_lance', 'silver_lance', 'killer_lance', 'slayer_armor_lance', 'slayer_axe'],
+  cavalier: ['iron_lance', 'copper_lance', 'steel_lance', 'silver_lance', 'killer_lance', 'slayer_armor_lance', 'slayer_axe'],
+  thief:    ['twin_daggers', 'bounty_dagger', 'steel_dagger', 'silver_dagger', 'killer_dagger'],
+  fighter:  ['iron_axe', 'copper_axe', 'steel_axe', 'silver_axe', 'killer_axe', 'slayer_sword']
+};
+
+export function getWeaponsForClass(classId) {
+  const ids = CLASS_WEAPON_POOL[classId] || ['iron_sword'];
+  return ids.map(id => WEAPONS[id]).filter(Boolean);
+}
+
+export function presetWeaponForClass(classId, preset, level) {
+  if (preset === 'killer') {
+    if (classId === 'sword') return 'killer_sword';
+    if (classId === 'archer') return 'killer_bow';
+    if (classId === 'armor' || classId === 'cavalier') return 'killer_lance';
+    if (classId === 'thief') return 'killer_dagger';
+    return 'killer_axe';
+  }
+  if (preset === 'slayer') {
+    if (classId === 'sword') return 'slayer_armor';
+    if (classId === 'armor') return 'slayer_armor_lance';
+    if (classId === 'cavalier') return 'slayer_axe';
+    if (classId === 'fighter') return 'slayer_sword';
+    return defaultWeaponForClassAndLevel(classId, Math.max(level, 25));
+  }
+  return defaultWeaponForClassAndLevel(classId, level);
 }
 
 export function cloneWeapon(weaponId) {
@@ -188,7 +218,7 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'archer',
     mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
     level: 3,
-    weaponId: 'whitewood_bow',
+    weaponId: 'iron_bow',
     carriedItem: {
       zh: '白木长弓、箭筒夹层里的半页染血北疆拨款清单。',
       en: 'Whitewood longbow & half a bloodstained northern treasury ledger hidden in her quiver.'
@@ -208,7 +238,7 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'armor',
     mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
     level: 3,
-    weaponId: 'cross_lance',
+    weaponId: 'iron_lance',
     carriedItem: {
       zh: '左胸被凿穿的象牙白板甲、满痕蓝白十字盾。知道真金箱被亲卫说要藏进城西旧仓。',
       en: 'Pierced ivory plate armor & scarred blue-white cross shield. Overheard the guards moving the real gold.'
@@ -228,7 +258,7 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'cavalier',
     mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
     level: 3,
-    weaponId: 'rider_lance',
+    weaponId: 'iron_lance',
     carriedItem: {
       zh: '爱马「夜燕」的断皮马缰。记得假箱底的「双蛇暗印」，那是维克托私库的烙印。',
       en: 'Broken leather reins of Nightswallow. Remembers the Twin-Serpent mark of Duke Victor’s vault.'
@@ -268,7 +298,7 @@ export const HERO_TEMPLATES = {
     battleSpriteClass: 'fighter',
     mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
     level: 3,
-    weaponId: 'felling_axe',
+    weaponId: 'iron_axe',
     carriedItem: {
       zh: '大腿刀口外的两块裤腿方形补丁、重型伐木斧。认得暗卫的「断风步」。',
       en: 'Square-patched trousers over a thigh scar & heavy felling axe. Recognizes the Wind-Sever Step.'
@@ -277,80 +307,6 @@ export const HERO_TEMPLATES = {
       zh: '小徒弟小石头在死牢，秋后问斩。要赶在秋决前回去。',
       en: 'Return before the autumn execution to save his young apprentice Little Stone from death row.'
     }
-  }
-};
-
-
-export const COMPANION_TEMPLATES = {
-  ally_guard: {
-    templateId: 'ally_guard',
-    name: { zh: '义勇盾兵·埃文', en: 'Militia Guard Evan' },
-    classId: 'armor',
-    accent: '#4a86e8',
-    portrait: 'assets/units/portraits/ally-armor.webp',
-    battleSpriteClass: 'armor',
-    mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
-    factionTint: 'ally',
-    level: 2,
-    maxHp: 25,
-    stats: { str: 8, skl: 6, spd: 5, lck: 5, def: 10, con: 10 },
-    weaponId: 'iron_lance'
-  },
-  ally_scout: {
-    templateId: 'ally_scout',
-    name: { zh: '北行猎手·苔丝', en: 'Trail Archer Tess' },
-    classId: 'archer',
-    accent: '#5ca9e6',
-    portrait: 'assets/units/portraits/ally-archer.webp',
-    battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
-    factionTint: 'ally',
-    level: 2,
-    maxHp: 20,
-    stats: { str: 7, skl: 10, spd: 9, lck: 6, def: 4, con: 6 },
-    weaponId: 'iron_bow'
-  },
-  ally_woodsman: {
-    templateId: 'ally_woodsman',
-    name: { zh: '山道斧手·加雷', en: 'Hill Woodsman Gare' },
-    classId: 'fighter',
-    accent: '#52b788',
-    portrait: 'assets/units/portraits/ally-fighter.webp',
-    battleSpriteClass: 'fighter',
-    mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
-    factionTint: 'ally',
-    level: 2,
-    maxHp: 26,
-    stats: { str: 9, skl: 7, spd: 7, lck: 5, def: 6, con: 10 },
-    weaponId: 'iron_axe'
-  },
-  ally_blade: {
-    templateId: 'ally_blade',
-    name: { zh: '同行剑客·罗兰', en: 'Road Blade Roland' },
-    classId: 'sword',
-    accent: '#4ea8de',
-    portrait: 'assets/units/portraits/ally-sword.webp',
-    battleSpriteClass: 'sword',
-    mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
-    factionTint: 'ally',
-    level: 2,
-    maxHp: 22,
-    stats: { str: 7, skl: 9, spd: 10, lck: 6, def: 5, con: 7 },
-    weaponId: 'iron_sword'
-  },
-  ally_outrider: {
-    templateId: 'ally_outrider',
-    name: { zh: '脱逃斥候·凯尔', en: 'Outrider Kyle' },
-    classId: 'cavalier',
-    accent: '#6c8ef5',
-    portrait: 'assets/units/portraits/ally-cavalier.webp',
-    battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
-    factionTint: 'ally',
-    level: 2,
-    maxHp: 23,
-    stats: { str: 8, skl: 8, spd: 9, lck: 5, def: 7, con: 9 },
-    weaponId: 'iron_lance'
   }
 };
 
@@ -631,7 +587,12 @@ export function createUnitInstance(id, template, config) {
     chosenWeaponId = defaultWeaponForClassAndLevel(template.classId, level);
   }
 
-  const items = [];
+  const items = faction === 'player'
+    ? [
+        { id: 'salve', uses: 2, maxUses: 2 },
+        { id: 'oil', uses: 1, maxUses: 1 }
+      ]
+    : [];
 
   return {
     id,
@@ -660,7 +621,7 @@ export function createUnitInstance(id, template, config) {
     level,
     hp: maxHp,
     maxHp,
-    mov: moveSpec.mov + (template.traitBonus?.mov || 0),
+    mov: moveSpec.mov,
     moveType: moveSpec.moveType,
     stats,
     weapon: cloneWeapon(chosenWeaponId),

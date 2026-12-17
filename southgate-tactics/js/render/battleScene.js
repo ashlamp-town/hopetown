@@ -1,322 +1,172 @@
-/**
- * Hope Town / 希望镇 — Official New-Model GBA Side-View Battle Cut-In Renderer
- *
- * Uses 100% official Hope Town new-model 9-frame battle animations for ALL 6 classes:
- * - Left side (Enemy facing RIGHT): stand-{class}-r*.webp
- * - Right side (Player facing LEFT): stand-{class}-l*.webp
- * - Official Hope Town battle-bg-*.webp pixel backdrops & OGG combat SFX
- */
+import {drawSideCart} from './cart.js?v=20261217a';
+import {pickText,t} from '../i18n.js?v=20261217a';
+import {sound} from '../engine/audio.js?v=20261217a';
+import {poses} from '../../assets/motion/poses.js?v=20261217a';
+import {plan,actor,reaction,ease} from './duelMotion.js?v=20261217a';
+import {atmosphere,ground,dust,trails,impact,captions} from './duelFx.js?v=20261217a';
 
-import { pickText, t } from '../i18n.js?v=20261211c';
-import { sound } from '../engine/audio.js?v=20261211c';
-
-const spriteCache = new Map();
-function getImg(src) {
-  if (!src) return null;
-  let img = spriteCache.get(src);
-  if (!img) {
-    img = new Image();
-    img.src = src;
-    spriteCache.set(src, img);
+const images=new Map();
+function load(src){
+  if(!src)return Promise.resolve(null);
+  if(!images.has(src)){
+    const img=new Image();
+    img.src=src;
+    images.set(src,img.decode().then(()=>img).catch(()=>{images.delete(src);return null}));
   }
-  return img.complete && img.naturalWidth > 0 ? img : null;
+  return images.get(src);
 }
-
-function getPoseSrc(unit, faceRight, pose) {
-  if (unit.battleSpriteSrc) {
-    return unit.battleSpriteSrc;
-  }
-  const cls = unit.battleSpriteClass || unit.classId || 'sword';
-  const dir = faceRight ? 'r' : 'l';
-  if (!pose || pose === 'idle') {
-    return `assets/units/heroes/stand-${cls}-${dir}.webp`;
-  }
-  return `assets/units/heroes/stand-${cls}-${dir}-${pose}.webp`;
+const atlas='assets/ui/duel-landscapes.png';
+function motionKey(unit){
+  const cls=unit.battleSpriteClass||unit.classId;
+  const key=unit.battleSpriteSrc?.split('/').pop().replace(/^stand-|-[lr]\.png$/g,'')||cls;
+  return poses[key]?key:cls;
 }
-
-function preloadUnitPoses(unit, faceRight) {
-  if (unit.battleSpriteSrc) {
-    getImg(unit.battleSpriteSrc);
-    return;
-  }
-  ['idle', 'prep', 'dash', 'atk', 'dodge', 'crit', 'crit1', 'crit2', 'crit3'].forEach(p => {
-    getImg(getPoseSrc(unit, faceRight, p));
-  });
+const motionSheet=key=>load('assets/motion/'+key+'.webp');
+async function fighter(unit,stats){
+  const cls=unit.battleSpriteClass||unit.classId,dir=unit.faction==='player'?-1:1;
+  const key=motionKey(unit),pack=poses[key];
+  const img=await motionSheet(key);
+  const fallback=img?null:await load(unit.battleSpriteSrc||'assets/units/heroes/stand-'+cls+'-r.webp');
+  const prefix=dir===1?'left':'right';
+  return {unit,cls,stats,dir,home:416-dir*202,cart:unit.weapon?.id==='arena_cart',hp:unit.hp,maxHp:unit.maxHp,img,fallback,...pack,
+    bar:document.getElementById('bs-'+prefix+'-hp-bar'),num:document.getElementById('bs-'+prefix+'-hp-num')};
 }
-
-function getBattleTintFilter(unit) {
-  switch (unit.factionTint) {
-    case 'ally':        return 'hue-rotate(190deg) saturate(1.12) brightness(0.98)';
-    case 'bandit':      return 'hue-rotate(-36deg) saturate(1.32) brightness(0.90)';
-    case 'bandit_boss': return 'hue-rotate(-46deg) saturate(1.48) contrast(1.08) brightness(0.86)';
-    case 'kingdom':     return 'hue-rotate(-24deg) saturate(1.26) contrast(1.05)';
-    case 'regent':      return 'hue-rotate(-42deg) saturate(1.40) brightness(0.82) contrast(1.12)';
-    case 'bounty':      return 'hue-rotate(-14deg) saturate(0.92) brightness(0.84) contrast(1.10)';
-    case 'assassin':    return 'grayscale(48%) hue-rotate(225deg) brightness(0.62) contrast(1.25)';
-    default:            return 'none';
+function drawUnit(g,f,p,Y,ghost=false,released=false){
+  if(p.alpha<.01)return;
+  const [sx,sy,w,h,ax]=f.frames[p.i];
+  g.save();g.globalAlpha=p.alpha;g.translate(Math.round(p.x),Math.round(Y+p.y));
+  g.scale(f.dir,1);g.rotate(p.tilt);
+  if(p.flash)g.filter='brightness(2.1) saturate(.69)';
+  if(!p.flash&&f.unit.side==='R')g.filter='hue-rotate(-17deg) saturate(1.11)';
+  if(f.img)g.drawImage(f.img,sx,sy,w,h,-ax,-h,w,h);
+  else if(f.fallback)g.drawImage(f.fallback,-130,-248,260,260);
+  g.restore();
+  if(f.cart&&!ghost){
+    g.save();g.globalAlpha=p.alpha;
+    drawSideCart(g,f.home+f.dir*68,Y,f.dir,f.unit.side,released);
+    g.restore();
   }
 }
-
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-export class BattleScenePlayer {
-  constructor(overlayEl, canvasEl) {
-    this.overlay = overlayEl;
-    this.canvas = canvasEl;
-    this.ctx = canvasEl.getContext('2d');
-    this.W = 720;
-    this.H = 400;
-    this.canvas.width = this.W;
-    this.canvas.height = this.H;
-    this.fastForward = false;
-    this.running = false;
-    this.rafId = null;
-
-    this.overlay.addEventListener('click', () => {
-      if (this.running) this.fastForward = true;
-    });
+function paint(g,s,m,t){
+  const {e,k,c,a,b,hit,release,wind,dir}=m;
+  const {scene,Y,seed,bg,clock}=s,h=t-hit;
+  const p=actor(m,t),q=reaction(m,t);
+  const charge=ease(t/wind)*(1-ease((t-release)/315));
+  const kick=e.hit&&h>=0?(1-ease(h/(c?310:172)))*(e.noDamage?.21:c?1:.47):0;
+  const zoom=1+(c?.093:.043)*charge+.046*kick;
+  const center=416+dir*136*ease((t-wind)/(hit-wind));
+  const shake=kick*Math.sin(1.5+h*.133);
+  g.save();g.imageSmoothingEnabled=false;
+  g.translate(center+dir*shake*8,270+(m.heavy?8:4)*kick*Math.sin(h*.17));
+  g.scale(zoom,zoom);g.translate(-center,-270);
+  if(bg&&s.atlas)g.drawImage(bg,scene%2*836+2,Math.floor(scene/2)*470+2,832,466,0,0,832,468);
+  else if(bg)g.drawImage(bg,0,0,832,468);
+  else{g.fillStyle='#293244';g.fillRect(0,0,832,468)}
+  atmosphere(g,scene,clock+t,seed,(c?.51:.1)*charge);
+  ground(g,b,q,Y,scene);ground(g,a,p,Y,scene);
+  if(!m.shot){
+    dust(g,a.home,Y,(t-wind)/320,dir,seed,scene>1);
+    dust(g,a.home,Y,(t-m.back-86)/265,-dir,seed,scene>1);
   }
-
-  async play({ attacker, defender, result, bgUrl }) {
-    this.running = true;
-    this.fastForward = false;
-
-    const playerIsAttacker = attacker.faction === 'player';
-    const rightUnit = playerIsAttacker ? attacker : defender; // Player on right, facing LEFT (-l)
-    const leftUnit = playerIsAttacker ? defender : attacker;  // Enemy on left, facing RIGHT (-r)
-
-    preloadUnitPoses(rightUnit, false);
-    preloadUnitPoses(leftUnit, true);
-    getImg(bgUrl);
-
-    const fAtk = result.forecast.attacker;
-    const fDef = result.forecast.defender;
-    const rightStats = playerIsAttacker ? fAtk : fDef;
-    const leftStats = playerIsAttacker ? fDef : fAtk;
-
-    const state = {
-      bgUrl,
-      left: {
-        unit: leftUnit,
-        x: 205,
-        homeX: 205,
-        y: 256,
-        pose: 'idle',
-        hp: leftUnit.hp,
-        maxHp: leftUnit.maxHp,
-        hitFlash: 0,
-        alpha: 1,
-        stats: leftStats
-      },
-      right: {
-        unit: rightUnit,
-        x: 515,
-        homeX: 515,
-        y: 256,
-        pose: 'idle',
-        hp: rightUnit.hp,
-        maxHp: rightUnit.maxHp,
-        hitFlash: 0,
-        alpha: 1,
-        stats: rightStats
-      },
-      shake: 0,
-      critFlash: 0,
-      speedLines: 0,
-      banner: null,
-      popups: [],
-      sparks: [],
-      slashArc: null,
-      projectile: null,
-      ghosts: []
-    };
-
-    this.overlay.classList.remove('hidden');
-    this._updateDomHud(state);
-
-    let lastTime = performance.now();
-    const loop = (now) => {
-      if (!this.running) return;
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      this._tickEffects(state, dt);
-      this._renderFrame(state, now);
-      this.rafId = requestAnimationFrame(loop);
-    };
-    this.rafId = requestAnimationFrame(loop);
-
-    const wait = (ms) => sleep(this.fastForward ? Math.min(ms, 45) : ms);
-
-    await wait(320);
-
-    for (const ev of result.events) {
-      const actorSideKey = (ev.side === 'attacker')
-        ? (playerIsAttacker ? 'right' : 'left')
-        : (playerIsAttacker ? 'left' : 'right');
-      const targetSideKey = actorSideKey === 'right' ? 'left' : 'right';
-
-      const actor = state[actorSideKey];
-      const target = state[targetSideKey];
-      const isRanged = ev.weaponType === 'bow';
-      const dir = actorSideKey === 'right' ? -1 : 1;
-
-      if (ev.isFollowUp) {
-        state.banner = { text: t('followUpText'), color: '#7ee0ff', age: 0 };
-        await wait(240);
-      }
-
-      if (ev.crit) {
-        sound.playSfx('critGlint', 0.65);
-        state.banner = { text: t('critText'), color: '#ffd84d', age: 0 };
-        state.critFlash = 1.0;
-        state.speedLines = 0.85;
-        actor.pose = 'crit1';
-        await wait(130);
-        actor.pose = 'crit2';
-        await wait(130);
-        actor.pose = 'crit3';
-        await wait(140);
-      } else {
-        actor.pose = 'prep';
-        if (isRanged) sound.playSfx('bowDraw', 0.5);
-        await wait(190);
-      }
-
-      if (isRanged) {
-        actor.pose = ev.crit ? 'crit' : 'atk';
-        sound.playSwingForWeapon('bow');
-        state.projectile = {
-          sx: actor.x + dir * 32,
-          sy: actor.y - 72,
-          tx: target.x,
-          ty: target.y - 68,
-          progress: 0
-        };
-        const arrowSteps = this.fastForward ? 3 : 10;
-        for (let s = 1; s <= arrowSteps; s++) {
-          state.projectile.progress = s / arrowSteps;
-          await sleep(18);
-        }
-        state.projectile = null;
-      } else {
-        actor.pose = 'dash';
-        sound.playStepForMoveType(actor.unit.moveType);
-        const strikeX = target.homeX - dir * 88;
-        const dashSteps = this.fastForward ? 3 : 8;
-        for (let s = 1; s <= dashSteps; s++) {
-          const p = s / dashSteps;
-          if (s % 2 === 0) {
-            state.ghosts.push({
-              unit: actor.unit,
-              x: actor.x,
-              y: actor.y,
-              pose: 'dash',
-              faceRight: actorSideKey === 'left',
-              alpha: 0.42
-            });
-          }
-          actor.x = actor.homeX + (strikeX - actor.homeX) * p;
-          await sleep(22);
-        }
-        actor.pose = ev.crit ? 'crit' : 'atk';
-        sound.playSwingForWeapon(ev.weaponType);
-      }
-
-      if (!ev.hit) {
-        sound.playSfx('miss', 0.58);
-        target.pose = 'dodge';
-        state.ghosts.push({
-          unit: target.unit,
-          x: target.x,
-          y: target.y,
-          pose: 'idle',
-          faceRight: targetSideKey === 'left',
-          alpha: 0.45
-        });
-        target.x = target.homeX + dir * 34;
-        state.popups.push({ x: target.homeX, y: target.y - 122, text: t('missText'), color: '#a5d8ff', age: 0 });
-        await wait(290);
-        target.x = target.homeX;
-        target.pose = 'idle';
-      } else {
-        sound.playHitForWeapon(ev.weaponType, ev.crit, ev.noDamage);
-        state.slashArc = { x: target.x, y: target.y - 66, dir, crit: ev.crit, age: 0 };
-        state.shake = ev.crit ? 15 : (ev.noDamage ? 4 : 8);
-        if (ev.crit) state.critFlash = 0.85;
-        target.hitFlash = 1.0;
-
-        const sparkCount = ev.crit ? 26 : (ev.noDamage ? 8 : 14);
-        const sparkColor = ev.crit ? '#ffd84d' : (ev.noDamage ? '#cbd5e1' : '#fff0b3');
-        for (let i = 0; i < sparkCount; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const spd = 90 + Math.random() * (ev.crit ? 260 : 160);
-          state.sparks.push({
-            x: target.x,
-            y: target.y - 68,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd - 40,
-            color: i % 3 === 0 ? '#ff6b6b' : sparkColor,
-            life: 0.38 + Math.random() * 0.2,
-            size: ev.crit ? 5 : 3.5
-          });
-        }
-
-        const popText = ev.noDamage ? t('noDmgText') : `-${ev.damage}`;
-        const popColor = ev.crit ? '#ffe047' : (ev.noDamage ? '#cbd5e1' : '#ffffff');
-        state.popups.push({ x: target.x, y: target.y - 126, text: popText, color: popColor, age: 0 });
-
-        await wait(ev.crit ? 150 : 85);
-
-        const startHp = target.hp;
-        const endHp = ev.targetHpAfter;
-        const diff = startHp - endHp;
-        if (diff > 0) {
-          const stepDelay = this.fastForward ? 12 : Math.max(24, Math.min(55, Math.floor(320 / diff)));
-          for (let h = startHp - 1; h >= endHp; h--) {
-            target.hp = h;
-            this._updateDomHud(state);
-            if ((startHp - h) % 2 === 1) sound.playSfx('hpTick', 0.25);
-            await sleep(stepDelay);
-          }
-        }
-        await wait(160);
-      }
-
-      if (!isRanged) {
-        actor.pose = 'idle';
-        const backSteps = this.fastForward ? 2 : 7;
-        const fromX = actor.x;
-        for (let s = 1; s <= backSteps; s++) {
-          actor.x = fromX + (actor.homeX - fromX) * (s / backSteps);
-          await sleep(22);
-        }
-      } else {
-        actor.pose = 'idle';
-      }
-
-      if (ev.targetDefeated) {
-        sound.playSfx('koFall', 0.6);
-        const koSteps = this.fastForward ? 4 : 12;
-        for (let s = 1; s <= koSteps; s++) {
-          target.alpha = Math.max(0, 1 - s / koSteps);
-          await sleep(34);
-        }
-        await wait(240);
-        break;
-      }
-
-      await wait(180);
+  if(e.hit)dust(g,b.home,Y,(t-release)/360,-dir,seed+8,scene>1);
+  if(!m.shot&&t>wind&&t<release+197){
+    for(let j=c?4:2;j>0;j--){
+      const prev=actor(m,t-j*24);
+      if(Math.abs(prev.x-p.x)<9)continue;
+      prev.alpha=(c?.34:.22)/j;drawUnit(g,a,prev,Y,true);
     }
-
-    await wait(240);
-
-    this.running = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
-    this.overlay.classList.add('hidden');
   }
-
+  drawUnit(g,b,q,Y);
+  drawUnit(g,a,p,Y,false,t>=wind);
+  trails(g,m,t,p,Y,seed);
+  impact(g,m,t,Y,seed);
+  g.restore();
+  if(c&&h>=0&&h<66&&e.hit){
+    g.fillStyle='rgba(255,244,210,'+.42*(1-h/66)+')';g.fillRect(0,0,832,468);
+  }
+  captions(g,m,t);
+}
+function tick(m,prev,t){
+  const {e,a,b,c,shot,wind,hit,release}=m;
+  const at=n=>prev<n&&t>=n;
+  if(c&&at(0))sound.playSfx('critGlint',.57);
+  if(shot&&at(31))sound.playSfx('bowDraw',.48);
+  if(!shot&&at(wind))sound.playStepForMoveType(a.unit.moveType);
+  if(at(shot?wind:hit-93))sound.playSwingForWeapon(e.weaponType);
+  if(at(hit)){
+    if(e.hit){
+      sound.playHitForWeapon(e.weaponType,c,e.noDamage);
+      if(!e.noDamage&&(m.heavy||a.cart||c))sound.playSfx('hitHeavy',c?.43:.29);
+    }else sound.playSfx('miss',.58);
+  }
+  if(e.hit&&t>=hit){
+    const hp=Math.round(e.targetHpBefore-e.actualDamage*ease((t-hit-38)/232));
+    if(hp!==b.hp){
+      b.hp=hp;
+      b.num.textContent=hp+' / '+b.maxHp;
+      b.bar.style.width=(100*hp/b.maxHp)+'%';
+    }
+  }
+  if(e.targetDefeated&&at(release+156))sound.playSfx('koFall',.58);
+}
+export class BattleScenePlayer {
+  constructor(overlayEl,canvasEl){
+    this.overlay=overlayEl;this.canvas=canvasEl;
+    canvasEl.width=832;canvasEl.height=468;
+    this.ctx=canvasEl.getContext('2d');
+    this.running=false;this.fastForward=false;
+    this.skip=()=>{if(this.running)this.fastForward=true};
+    overlayEl.addEventListener('click',this.skip);
+  }
+  // Decode only the current roster. play() reuses these promises, even on a fast first attack.
+  preload(units){
+    load(atlas);
+    for(const key of new Set(units.map(motionKey)))motionSheet(key);
+  }
+  async play({attacker,defender,result,bgUrl,seed=43127,landscape=0}){
+    if(this.running||document.hidden||!result.events.length)return;
+    this.running=true;this.fastForward=false;
+    const hidden=()=>{if(document.hidden){this.skip();this.cancel?.()}};
+    document.addEventListener('visibilitychange',hidden);
+    try{
+      const [A,B,art]=await Promise.all([fighter(attacker,result.forecast.attacker),fighter(defender,result.forecast.defender),load(atlas)]);
+      const state={left:A.dir===1?A:B,right:A.dir===1?B:A,scene:landscape,Y:landscape===3?389:394,
+        bg:art||await load(bgUrl),atlas:!!art,clock:0,seed};
+      if(this.fastForward)return;
+      this.overlay.dataset.landscape=String(landscape);
+      this._updateDomHud(state);
+      this.overlay.classList.remove('hidden');
+      for(const ev of result.events){
+        if(this.fastForward)break;
+        const m=ev.side==='attacker'?plan(A,B,ev):plan(B,A,ev);
+        const lead=state.clock?56:158;
+        this.overlay.dataset.acting=m.dir===1?'left':'right';
+        await new Promise((done,fail)=>{
+          let start,prior=-lead-1,frame;
+          this.cancel=()=>{cancelAnimationFrame(frame);done()};
+          const draw=now=>{
+            if(this.fastForward)return done();
+            try{
+              start??=now;
+              const time=Math.min(m.end,now-start-lead);
+              // Always present contact even when a device misses a refresh.
+              const t=prior<m.hit&&time>=m.hit?m.hit:time;
+              tick(m,prior,t);
+              paint(this.ctx,state,m,t);
+              prior=t;
+              if(t>=m.end)done();else frame=requestAnimationFrame(draw);
+            }catch(error){fail(error)}
+          };
+          frame=requestAnimationFrame(draw);
+        });
+        this.cancel=null;
+        state.clock+=m.end+56;
+      }
+    }finally{
+      document.removeEventListener('visibilitychange',hidden);
+      this.running=false;this.cancel=null;this.overlay.classList.add('hidden');
+    }
+  }
   _updateDomHud(state) {
     const setSide = (prefix, side) => {
       const nameEl = document.getElementById(`bs-${prefix}-name`);
@@ -325,7 +175,15 @@ export class BattleScenePlayer {
       const hpNumEl = document.getElementById(`bs-${prefix}-hp-num`);
       const hpBarEl = document.getElementById(`bs-${prefix}-hp-bar`);
 
-      if (nameEl) nameEl.textContent = pickText(side.unit.name);
+      if (nameEl && (!side.unit.side || nameEl.dataset.unit !== side.unit.id || !nameEl.textContent.includes(pickText(side.unit.name)))) {
+        nameEl.dataset.unit=side.unit.side ? side.unit.id : "";
+        nameEl.textContent = pickText(side.unit.name);
+        if(side.unit.portrait){
+          const face=document.createElement('img');
+          face.src=side.unit.portrait;face.className='cutFace '+side.unit.side;
+          nameEl.prepend(face);
+        }
+      }
       if (wepEl) {
         const tri = side.stats.triangle?.advantage || 0;
         const triHtml = tri > 0
@@ -355,277 +213,5 @@ export class BattleScenePlayer {
 
     setSide('left', state.left);
     setSide('right', state.right);
-  }
-
-  _tickEffects(state, dt) {
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 55);
-    if (state.critFlash > 0) state.critFlash = Math.max(0, state.critFlash - dt * 2.4);
-    if (state.speedLines > 0) state.speedLines = Math.max(0, state.speedLines - dt * 1.9);
-    if (state.left.hitFlash > 0) state.left.hitFlash = Math.max(0, state.left.hitFlash - dt * 5.2);
-    if (state.right.hitFlash > 0) state.right.hitFlash = Math.max(0, state.right.hitFlash - dt * 5.2);
-
-    if (state.slashArc) {
-      state.slashArc.age += dt;
-      if (state.slashArc.age > 0.24) state.slashArc = null;
-    }
-    if (state.banner) {
-      state.banner.age += dt;
-      if (state.banner.age > 0.72) state.banner = null;
-    }
-    for (let i = state.popups.length - 1; i >= 0; i--) {
-      state.popups[i].age += dt;
-      if (state.popups[i].age > 0.85) state.popups.splice(i, 1);
-    }
-    for (let i = state.sparks.length - 1; i >= 0; i--) {
-      const sp = state.sparks[i];
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      sp.vy += 420 * dt;
-      sp.life -= dt;
-      if (sp.life <= 0) state.sparks.splice(i, 1);
-    }
-    for (let i = state.ghosts.length - 1; i >= 0; i--) {
-      state.ghosts[i].alpha -= dt * 2.6;
-      if (state.ghosts[i].alpha <= 0) state.ghosts.splice(i, 1);
-    }
-  }
-
-  _renderFrame(state, now) {
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-
-    const sx = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 2 : 0;
-    const sy = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 1.5 : 0;
-    ctx.translate(sx, sy);
-
-    const bgImg = getImg(state.bgUrl);
-    if (bgImg) {
-      ctx.drawImage(bgImg, 0, 0, this.W, this.H);
-    } else {
-      const g = ctx.createLinearGradient(0, 0, 0, this.H);
-      g.addColorStop(0, '#1e2236');
-      g.addColorStop(0.68, '#3f3444');
-      g.addColorStop(1, '#22242d');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, this.W, this.H);
-    }
-
-    const vig = ctx.createLinearGradient(0, 0, 0, this.H);
-    vig.addColorStop(0, 'rgba(10, 12, 20, 0.34)');
-    vig.addColorStop(0.6, 'rgba(10, 12, 20, 0.04)');
-    vig.addColorStop(1, 'rgba(8, 10, 18, 0.65)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, this.W, this.H);
-
-    const drawPad = (x, y, tint) => {
-      ctx.fillStyle = 'rgba(12, 14, 22, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(x, y + 6, 82, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = tint;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(x, y + 4, 76, 13, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    };
-    drawPad(state.left.homeX, state.left.y, 'rgba(235, 84, 84, 0.48)');
-    drawPad(state.right.homeX, state.right.y, 'rgba(72, 160, 255, 0.48)');
-
-    if (state.speedLines > 0) {
-      ctx.save();
-      ctx.fillStyle = `rgba(12, 14, 28, ${state.speedLines * 0.55})`;
-      ctx.fillRect(0, 0, this.W, this.H);
-      ctx.strokeStyle = `rgba(255, 226, 120, ${state.speedLines * 0.65})`;
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 18; i++) {
-        const y = ((i * 27 + now * 0.6) % this.H);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.W, y - 24);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    for (const g of state.ghosts) {
-      this._drawFighterSprite(ctx, g.unit, g.x, g.y, g.pose, g.faceRight, g.alpha, 0, true);
-    }
-
-    const drawOrder = state.left.pose === 'atk' || state.left.pose === 'crit'
-      ? [state.right, state.left]
-      : [state.left, state.right];
-
-    for (const fighter of drawOrder) {
-      const faceRight = fighter === state.left;
-      const idleBreath = fighter.pose === 'idle' ? Math.sin(now / 280 + (faceRight ? 0 : 2)) * 2 : 0;
-      this._drawFighterSprite(
-        ctx,
-        fighter.unit,
-        fighter.x,
-        fighter.y + idleBreath,
-        fighter.pose,
-        faceRight,
-        fighter.alpha,
-        fighter.hitFlash,
-        false
-      );
-    }
-
-    if (state.projectile) {
-      const pr = state.projectile;
-      const ax = pr.sx + (pr.tx - pr.sx) * pr.progress;
-      const ay = pr.sy + (pr.ty - pr.sy) * pr.progress - Math.sin(pr.progress * Math.PI) * 18;
-      const ang = Math.atan2(pr.ty - pr.sy, pr.tx - pr.sx);
-      ctx.save();
-      ctx.translate(ax, ay);
-      ctx.rotate(ang);
-      ctx.strokeStyle = '#fff5d1';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-26, 0);
-      ctx.lineTo(14, 0);
-      ctx.stroke();
-      ctx.fillStyle = '#ffe066';
-      ctx.beginPath();
-      ctx.moveTo(18, 0);
-      ctx.lineTo(8, -5);
-      ctx.lineTo(8, 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (state.slashArc) {
-      const sa = state.slashArc;
-      const p = sa.age / 0.24;
-      ctx.save();
-      ctx.translate(sa.x, sa.y);
-      ctx.scale(sa.dir, 1);
-      ctx.globalAlpha = Math.max(0, 1 - p);
-      ctx.strokeStyle = sa.crit ? '#ffd84d' : '#f0f7ff';
-      ctx.lineWidth = sa.crit ? 12 * (1 - p * 0.5) : 7 * (1 - p * 0.5);
-      ctx.beginPath();
-      ctx.arc(-10, 0, sa.crit ? 74 : 52, -1.2, 1.0);
-      ctx.stroke();
-      if (sa.crit) {
-        ctx.strokeStyle = '#ff595e';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(0, 0, 26 + p * 66, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    for (const sp of state.sparks) {
-      ctx.fillStyle = sp.color;
-      ctx.fillRect(sp.x - sp.size / 2, sp.y - sp.size / 2, sp.size, sp.size);
-    }
-
-    if (state.critFlash > 0) {
-      ctx.fillStyle = `rgba(255, 248, 210, ${state.critFlash * 0.45})`;
-      ctx.fillRect(0, 0, this.W, this.H);
-    }
-
-    if (state.banner) {
-      const b = state.banner;
-      const alpha = b.age < 0.5 ? 1 : Math.max(0, 1 - (b.age - 0.5) / 0.22);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = 'rgba(12, 15, 28, 0.78)';
-      ctx.fillRect(0, 36, this.W, 40);
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 36); ctx.lineTo(this.W, 36);
-      ctx.moveTo(0, 76); ctx.lineTo(this.W, 76);
-      ctx.stroke();
-      ctx.font = '900 22px "Noto Sans SC", "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = b.color;
-      ctx.fillText(b.text, this.W / 2, 64);
-      ctx.restore();
-    }
-
-    for (const pop of state.popups) {
-      const p = pop.age / 0.85;
-      const alpha = p < 0.65 ? 1 : Math.max(0, 1 - (p - 0.65) / 0.35);
-      const scale = p < 0.14 ? 0.7 + (p / 0.14) * 0.55 : 1.0;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(pop.x, pop.y - p * 34);
-      ctx.scale(scale, scale);
-      ctx.font = '900 32px "Noto Sans SC", "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#141724';
-      ctx.strokeText(pop.text, 0, 0);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, 0, 0);
-      ctx.restore();
-    }
-
-    ctx.restore();
-  }
-
-  _drawFighterSprite(ctx, unit, x, y, pose, faceRight, alpha, hitFlash, isGhost) {
-    const img = getImg(getPoseSrc(unit, faceRight, pose)) || getImg(getPoseSrc(unit, faceRight, 'idle'));
-    if (!img) return;
-
-    const targetH = unit.battleSpriteSrc ? 196 : 190;
-    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
-    const drawW = targetH * aspect;
-    const drawH = targetH;
-
-    // Kinetic pose transform for dedicated single-frame enemy full-body art
-    let tilt = 0;
-    let scaleX = 1;
-    let scaleY = 1;
-    let offX = 0;
-    let offY = 0;
-    const dir = faceRight ? 1 : -1;
-    if (unit.battleSpriteSrc) {
-      if (pose === 'prep') {
-        tilt = -0.09 * dir; scaleX = 0.96; scaleY = 1.03; offX = -10 * dir;
-      } else if (pose === 'dash') {
-        tilt = 0.14 * dir; scaleX = 1.06; scaleY = 0.96; offY = -4;
-      } else if (pose === 'atk') {
-        tilt = 0.18 * dir; scaleX = 1.12; scaleY = 0.95; offX = 16 * dir;
-      } else if (pose === 'dodge') {
-        tilt = -0.15 * dir; scaleX = 0.95; offX = -8 * dir;
-      } else if (pose === 'crit1') {
-        tilt = -0.12 * dir; scaleX = 0.95; scaleY = 1.05; offY = -6;
-      } else if (pose === 'crit2') {
-        tilt = -0.18 * dir; scaleX = 1.04; scaleY = 1.08; offY = -12;
-      } else if (pose === 'crit3') {
-        tilt = 0.08 * dir; scaleX = 1.10; scaleY = 1.04; offY = -8;
-      } else if (pose === 'crit') {
-        tilt = 0.24 * dir; scaleX = 1.18; scaleY = 0.94; offX = 24 * dir;
-      }
-    }
-
-    ctx.save();
-    ctx.imageSmoothingEnabled = Boolean(unit.battleSpriteSrc);
-    ctx.globalAlpha = Math.max(0, alpha);
-
-    const baseFilter = getBattleTintFilter(unit);
-    if (isGhost) {
-      ctx.filter = 'brightness(1.6) saturate(0.3)';
-    } else if (hitFlash > 0.2) {
-      ctx.filter = `brightness(${1 + hitFlash * 1.8}) saturate(${1 - hitFlash * 0.5})`;
-    } else if (unit.battleSpriteSrc && (pose === 'crit1' || pose === 'crit2' || pose === 'crit3' || pose === 'crit')) {
-      ctx.filter = 'brightness(1.25) contrast(1.12) drop-shadow(0 0 8px rgba(255, 210, 80, 0.85))';
-    } else if (baseFilter !== 'none') {
-      ctx.filter = baseFilter;
-    }
-
-    const footX = Math.round(x + offX);
-    const footY = Math.round(y + 14 + offY);
-    ctx.translate(footX, footY);
-    if (tilt !== 0) ctx.rotate(tilt);
-    if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
-    ctx.drawImage(img, Math.round(-drawW / 2), Math.round(-drawH), Math.round(drawW), Math.round(drawH));
-    ctx.restore();
   }
 }

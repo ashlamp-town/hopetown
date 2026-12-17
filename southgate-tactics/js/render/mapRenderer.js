@@ -1,3 +1,5 @@
+import {valleyFrame} from './valley.js?v=20261217a';
+import {drawCart,shotTrace} from './cart.js?v=20261217a';
 /**
  * Hope Town / 希望镇 — Tactical Map Renderer
  *
@@ -7,7 +9,7 @@
  * - Distinct faction rings, color grading for allies/enemies, boss crowns, HP bars & FE7 path arrow
  */
 
-import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261211c';
+import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261217a';
 
 export const TILE_SIZE = 56;
 
@@ -58,8 +60,8 @@ export class MapRenderer {
   resize() {
     const rect = this.canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(320, Math.floor(rect.width));
-    const h = Math.max(240, Math.floor(rect.height));
+    const w = Math.max(this.compact ? 1 : 320, Math.floor(rect.width));
+    const h = Math.max(this.compact ? 1 : 240, Math.floor(rect.height));
     if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
       this.canvas.width = Math.floor(w * dpr);
       this.canvas.height = Math.floor(h * dpr);
@@ -70,6 +72,7 @@ export class MapRenderer {
   }
 
   centerOnMap(map) {
+    this.compact=!!map.carts;
     this.resize();
     this.bakedMapRef = map;
     this.bakedFrames = bakeMapTerrainFrames(map);
@@ -80,7 +83,7 @@ export class MapRenderer {
       (this.viewW - 40) / mapW,
       (this.viewH - 40) / mapH
     );
-    this.camera.zoom = Math.max(0.85, Math.min(1.24, Math.max(fitZoom, 0.94)));
+    this.camera.zoom = map.carts ? Math.max(.25, Math.min(1.65,fitZoom)) : Math.max(0.85, Math.min(1.24, Math.max(fitZoom, 0.94)));
     this.camera.x = (this.viewW - mapW * this.camera.zoom) / 2;
     this.camera.y = (this.viewH - mapH * this.camera.zoom) / 2;
     this.targetCamera.x = this.camera.x;
@@ -230,7 +233,7 @@ export class MapRenderer {
 
     // 1. Auto-tiled GBA pixel-art terrain
     const terrainFrame = Math.floor(timeMs / 420) % this.bakedFrames.length;
-    ctx.drawImage(this.bakedFrames[terrainFrame], 0, 0, mapW, mapH);
+    ctx.drawImage(map.carts?valleyFrame(map,timeMs):this.bakedFrames[terrainFrame], 0, 0, mapW, mapH);
 
     // Animated golden exit chevrons
     for (let y = 0; y < map.rows; y++) {
@@ -308,6 +311,19 @@ export class MapRenderer {
       }
     }
 
+    for(const c of state.carts||[]){
+      const occupant=units.find(u=>u.hp>0&&u.x===c.x&&u.y===c.y);
+      drawCart(ctx,c,TILE_SIZE,occupant?.side,c.fired===state.round);
+    }
+    if(state.coverage){
+      for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++){
+        if(!state.coverage.has(x+','+y))continue;
+        ctx.fillStyle='rgba(255,186,39,.22)';
+        ctx.fillRect(x*TILE_SIZE+1,y*TILE_SIZE+1,TILE_SIZE-2,TILE_SIZE-2);
+        ctx.strokeStyle='rgba(255,226,102,.72)';
+        ctx.strokeRect(x*TILE_SIZE+3,y*TILE_SIZE+3,TILE_SIZE-6,TILE_SIZE-6);
+      }
+    }
     // 5. Curved Golden Movement Path Arrow
     if (previewPath && previewPath.length >= 2) {
       this._drawMovementArrow(ctx, previewPath);
@@ -327,6 +343,7 @@ export class MapRenderer {
       this._drawUnit(ctx, unit, isSelected, timeMs);
     }
 
+    if(state.trace)shotTrace(ctx,state.trace,TILE_SIZE,timeMs);
     // 7. Animated 4-corner Golden Cursor
     if (cursor) {
       this._drawCursor(ctx, cursor.x, cursor.y, timeMs);
@@ -428,7 +445,8 @@ export class MapRenderer {
     if (ov && ov.alpha != null) ctx.globalAlpha = ov.alpha;
 
     const isPlayer = unit.faction === 'player';
-    const ringColor = unit.acted
+    const faceRight = isPlayer;
+    const ringColor = unit.side ? (isPlayer ? "#52beff" : "#ff5667") : unit.acted
       ? 'rgba(110, 118, 132, 0.72)'
       : isPlayer
         ? 'rgba(54, 140, 255, 0.92)'
@@ -451,7 +469,7 @@ export class MapRenderer {
 
     if (spriteImg) {
       ctx.save();
-      ctx.imageSmoothingEnabled = Boolean(unit.battleSpriteSrc);
+      ctx.imageSmoothingEnabled = !unit.side&&Boolean(unit.battleSpriteSrc);
       if (ctx.imageSmoothingEnabled) ctx.imageSmoothingQuality = 'high';
       const filterStr = getMapTintFilter(unit);
       if (filterStr !== 'none') ctx.filter = filterStr;
@@ -460,7 +478,7 @@ export class MapRenderer {
       const bounceY = unit.acted ? 0 : (isSelected ? -Math.round(Math.abs(Math.sin(timeMs / 155)) * 3.5) : 0);
       const drawTop = Math.round(drawY + TILE_SIZE - drawSize - 5 + bounceY);
 
-      if (!isPlayer) {
+      if (!faceRight) {
         // Flip enemies horizontally so they face left toward the approaching heroes
         ctx.translate(cx, 0);
         ctx.scale(-1, 1);
@@ -471,7 +489,17 @@ export class MapRenderer {
       ctx.restore();
     }
 
-    // Boss crown crest (Commander)
+    if (unit.side) {
+      ctx.fillStyle=ringColor;
+      ctx.strokeStyle='#121322';ctx.lineWidth=1.5;
+      ctx.beginPath();
+      const d=faceRight?1:-1;
+      ctx.moveTo(cx+26*d,drawY+28);
+      ctx.lineTo(cx+19*d,drawY+23);
+      ctx.lineTo(cx+19*d,drawY+33);
+      ctx.closePath();ctx.fill();ctx.stroke();
+    }
+    // Campaign boss crest
     if (unit.isBoss) {
       const glow = 0.78 + 0.22 * Math.sin(timeMs / 240);
       ctx.save();
@@ -517,7 +545,7 @@ export class MapRenderer {
     ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
     ctx.fillStyle = '#262b3b';
     ctx.fillRect(bx, by, barW, barH);
-    ctx.fillStyle = isPlayer
+    ctx.fillStyle = unit.side ? ringColor : isPlayer
       ? (hpPct > 0.5 ? '#4ce08a' : hpPct > 0.25 ? '#f5c242' : '#f2545b')
       : (hpPct > 0.5 ? '#ff5c66' : '#ff9f43');
     ctx.fillRect(bx, by, Math.ceil(barW * hpPct), barH);

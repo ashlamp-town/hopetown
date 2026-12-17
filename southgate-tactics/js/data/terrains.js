@@ -6,7 +6,7 @@
  * - Forest / Snow Slope: infantry 2, armor 2, cavalry 3 (Forest grants Avoid +20, Def +1; Snow Avoid +10)
  * - Mountain: infantry 3, armor & cavalry IMPASSABLE (null), Def +2, Avo +30
  * - Ruined Wall (断墙 / 矮墙): infantry 3, armor 3, cavalry 3, Def +1, Avo +15
- * - Bridge / Gate / Exit: 1 (Gate grants Def +2, Avo +20, heals 20% HP at turn start)
+ * - Bridge / Gate: 1 (Gate grants Def +2, Avo +20, heals 20% HP at turn start)
  * - River / Cliff: impassable chokepoint barriers
  */
 
@@ -91,17 +91,6 @@ export const TERRAINS = {
     cost: { infantry: 1, armor: 1, cavalry: 1 },
     battleBg: 'assets/ui/battle-bg-stonegate.webp'
   },
-  exit: {
-    id: 'exit',
-    code: 'E',
-    name: { zh: '北侧出口', en: 'North Exit' },
-    def: 0,
-    avo: 10,
-    healPct: 0,
-    cost: { infantry: 1, armor: 1, cavalry: 1 },
-    isExit: true,
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
-  },
   water: {
     id: 'water',
     code: '~',
@@ -111,6 +100,21 @@ export const TERRAINS = {
     healPct: 0,
     cost: { infantry: null, armor: null, cavalry: null },
     battleBg: 'assets/ui/battle-bg-bridge.webp'
+  },
+  ice: {
+    id:'ice', code:'I', name:{zh:'薄冰',en:'Thin ice'},
+    def:0, avo:-10, healPct:0, cost:{infantry:1,armor:1,cavalry:1},
+    battleBg:'assets/ui/battle-bg-stonegate.webp'
+  },
+  ford: {
+    id:'ford', code:'V', name:{zh:'浅滩',en:'Shallows'},
+    def:0, avo:0, healPct:0, cost:{infantry:2,armor:3,cavalry:2},
+    battleBg:'assets/ui/battle-bg-bridge.webp'
+  },
+  ruin: {
+    id:'ruin', code:'X', name:{zh:'废塔',en:'Ruined tower'},
+    def:0, avo:0, healPct:0, cost:{infantry:null,armor:null,cavalry:null},
+    battleBg:'assets/ui/battle-bg-stonegate.webp'
   },
   cliff: {
     id: 'cliff',
