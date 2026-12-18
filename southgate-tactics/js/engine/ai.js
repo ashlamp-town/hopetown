@@ -8,8 +8,8 @@
  *   if no target is in range, advances smoothly along terrain-aware Dijkstra paths.
  */
 
-import { calcCombatForecast } from '../../lib/combat.js?v=20261217a';
-import { TERRAINS } from '../data/terrains.js?v=20261217a';
+import { calcCombatForecast } from '../../lib/combat.js?v=20261218a';
+import { TERRAINS } from '../data/terrains.js?v=20261218a';
 import {
   computeMoveAndAttackRange,
   computeGlobalPathToward,
@@ -18,7 +18,7 @@ import {
   manhattan,
   reconstructPath,
   tileKey
-} from './grid.js?v=20261217a';
+} from './grid.js?v=20261218a';
 
 export function decideEnemyAction(enemy, map, units) {
   const players = getLivingUnits(units).filter(u => u.faction === 'player');

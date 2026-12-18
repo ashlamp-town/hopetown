@@ -14,18 +14,18 @@ import {
   calcCombatForecast,
   getEffectiveStats,
   resolveCombat
-} from '../lib/combat.js?v=20261217a';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261217a';
-import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261217a';
-import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261217a';
-import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261217a';
+} from '../lib/combat.js?v=20261218a';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261218a';
+import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261218a';
+import { CLASS_MOVE, createUnitInstance, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=20261218a';
+import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=20261218a';
 import {
   beginBattleObservation,
   createDurabilityLedger,
   durabilityWriteback,
   observeUnits,
   recordRosterBaseline
-} from './durability-ledger.js?v=20261217a';
+} from './durability-ledger.js?v=20261218a';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -37,8 +37,8 @@ import {
   nftEquippedEntry,
   nftPackEntries,
   syncActiveLoadoutUses
-} from './nft-loadout.js?v=20261217a';
-import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261217a';
+} from './nft-loadout.js?v=20261218a';
+import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=20261218a';
 import {
   computeEnemyDangerZone,
   computeMoveAndAttackRange,
@@ -50,12 +50,12 @@ import {
   reconstructPath,
   tileKey,
   updatePreviewPath
-} from './engine/grid.js?v=20261217a';
-import { decideEnemyAction } from './engine/ai.js?v=20261217a';
-import { sound } from './engine/audio.js?v=20261217a';
-import { MapRenderer } from './render/mapRenderer.js?v=20261217a';
-import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261217a';
-import { BattleScenePlayer } from './render/battleScene.js?v=20261217a';
+} from './engine/grid.js?v=20261218a';
+import { decideEnemyAction } from './engine/ai.js?v=20261218a';
+import { sound } from './engine/audio.js?v=20261218a';
+import { MapRenderer } from './render/mapRenderer.js?v=20261218a';
+import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261218a';
+import { BattleScenePlayer } from './render/battleScene.js?v=20261218a';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -336,7 +336,7 @@ function renderTownHub() {
   renderPlaybackButton('hub-anim-btn');
   const link = document.getElementById('arena-entry');
   if (link) {
-    link.textContent = getLang() === 'zh' ? '演武对战' : 'PvP Arena';
+    link.textContent = getLang() === 'zh' ? '10v10 排位对战' : 'Ranked 10v10';
     link.href = 'arena.html?lang=' + getLang();
   }
   const backSouth = document.getElementById('hub-back-south-btn');

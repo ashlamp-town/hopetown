@@ -1,9 +1,9 @@
-import {drawSideCart} from './cart.js?v=20261217a';
-import {pickText,t} from '../i18n.js?v=20261217a';
-import {sound} from '../engine/audio.js?v=20261217a';
-import {poses} from '../../assets/motion/poses.js?v=20261217a';
-import {plan,actor,reaction,ease} from './duelMotion.js?v=20261217a';
-import {atmosphere,ground,dust,trails,impact,captions} from './duelFx.js?v=20261217a';
+import {drawSideCart} from './cart.js?v=20261218a';
+import {pickText,t} from '../i18n.js?v=20261218a';
+import {sound} from '../engine/audio.js?v=20261218a';
+import {poses} from '../../assets/motion/poses.js?v=20261218a';
+import {plan,actor,reaction,ease} from './duelMotion.js?v=20261218a';
+import {atmosphere,ground,dust,trails,impact,captions} from './duelFx.js?v=20261218a';
 
 const images=new Map();
 function load(src){

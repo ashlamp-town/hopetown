@@ -247,7 +247,71 @@ body:has(.match) #nav{height:53px;max-width:none}
 @media(max-width:600px){.setting.size{grid-template-columns:repeat(4,minmax(0,1fr))}.setting.size b{grid-column:1/-1}}
 
 
-/* Hope Town NFT Arena integration bar & badges */
+/* Hope Town Ranked 10v10 Real-NFT Arena */
 .nft-arena-bar{margin:10px 0 12px;padding:10px 14px;border-radius:6px;border:1px solid #d9a73866;background:linear-gradient(180deg,#201d30e8,#12101df0);color:#f7e5b4;font-size:13px;line-height:1.5;font-weight:600}
 .nft-arena-bar.warn{border-color:#e56b5d88;background:linear-gradient(180deg,#361c22eb,#1e1015f2);color:#ffd2cc}
 .nft-id-badge{display:inline-block;margin-left:4px;padding:0 5px;border-radius:3px;border:1px solid #d9a73888;background:#3a2d16cc;color:#ffe28a;font-size:11px;font-weight:700;vertical-align:middle}
+
+.ranked-meta-strip{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:12px;padding:10px 14px;border:1px solid var(--edge);border-radius:6px;background:#0e192aeb;font-size:13px;color:var(--pale)}
+.ranked-meta-strip b{color:#ffebb8}
+.ranked-pill{margin-left:auto;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.ranked-pill.ok{background:#183b2a;border:1px solid #48a878;color:#9cf2c6}
+.ranked-pill.warn{background:#3a1d24;border:1px solid #c9626a;color:#ffb4ba}
+
+.ranked-layout{grid-template-columns:1.68fr 1fr;align-items:start}
+.roster-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.roster-head h2{margin:0}
+.empty-roster{padding:28px 16px;text-align:center;color:var(--pale);border:1px dashed #4a5a72;border-radius:6px;background:#0a1423aa}
+
+.ranked-class-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ranked-class-col{background:#0b1525cc;border:1px solid #35465d;border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ranked-col-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:6px;border-bottom:1px solid #ffffff1a;font-size:13px;color:#f5dea9}
+.ranked-col-list{display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7c6742 transparent}
+.ranked-col-empty{text-align:center;color:#6c7d96;font-size:12px;padding:10px 0}
+
+.ranked-nft-card{background:#122035;border:1px solid #3b4f69;border-radius:5px;padding:6px;display:flex;flex-direction:column;gap:6px;transition:border-color .14s,background .14s}
+.ranked-nft-card.selected{border-color:#efc26b;background:linear-gradient(155deg,#2d271c,#142338);box-shadow:0 0 0 1px #c79846}
+.ranked-nft-card.downed{opacity:.52;border-color:#7d3b43}
+.ranked-nft-toggle{display:flex;align-items:center;gap:8px;padding:2px;background:none;border:0;box-shadow:none;text-align:left;width:100%}
+.ranked-nft-toggle:hover:not(:disabled){filter:none;border-color:transparent}
+.ranked-nft-toggle img{width:42px;height:42px;border-radius:4px;border:1px solid #8a724b;background:#0a1322;flex-shrink:0;object-fit:cover}
+.ranked-nft-card.downed img{filter:grayscale(1)}
+.ranked-nft-info{flex:1;min-width:0}
+.ranked-nft-top{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+.lv-tag{color:#ffe190;font-weight:700}
+.promo-pill{background:#3c2d12;border:1px solid #d5a349;color:#ffe69b;border-radius:3px;padding:0 4px;font-size:10px;font-weight:700}
+.down-pill{background:#471c22;border:1px solid #c6535d;color:#ffb4bb;border-radius:3px;padding:0 4px;font-size:10px;font-weight:700}
+.slot-pill{margin-left:auto;background:#e6ba65;color:#1b150c;border-radius:3px;padding:0 5px;font-size:11px;font-weight:800}
+.ranked-nft-stats{font-size:11px;color:#b8c8dc;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ranked-nft-controls{display:flex;gap:5px;align-items:center}
+.ranked-nft-controls select{font-size:11px;padding:4px 5px;height:28px}
+.ranked-nft-controls select[data-weapon]{flex:1;min-width:0}
+.ranked-nft-controls select[data-slot]{width:56px;flex-shrink:0;color:#ffe190;border-color:#b8924f}
+.unequipped-tag{flex:1;font-size:11px;color:#98a9be;padding:3px 6px;border:1px dashed #3d4f66;border-radius:4px;text-align:center}
+
+.ranked-queue-box{position:sticky;top:14px;display:flex;flex-direction:column;gap:12px}
+.preview-tabs button{padding:7px 8px;font-size:12px}
+.squad-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#0a1424;border:1px solid #35465d;border-radius:5px;padding:8px;text-align:center;font-size:12px;color:var(--pale)}
+.squad-summary b{display:block;font-size:14px;color:#ffdf8e;margin-top:2px}
+.queue-hint{font-size:12px;color:var(--pale);text-align:center;margin:0}
+#startQueue{min-height:50px;font-size:16px}
+#cancelQueue{width:100%}
+
+.queue-searching{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e2b45d;border-radius:6px;background:linear-gradient(135deg,#2a241a,#132136)}
+.queue-searching b{color:#ffe190;font-size:14px}
+.queue-searching p{margin:3px 0;font-size:13px;color:#e4edf9}
+.queue-pulse{width:14px;height:14px;border-radius:50%;background:#ffdb87;box-shadow:0 0 0 0 #ffdb87aa;flex-shrink:0;animation:qPulse 1.5s infinite}
+@keyframes qPulse{0%{box-shadow:0 0 0 0 #ffdb87aa}70%{box-shadow:0 0 0 12px #ffdb8700}100%{box-shadow:0 0 0 0 #ffdb8700}}
+
+@media(max-width:1100px){
+  .ranked-layout{grid-template-columns:1fr}
+  .ranked-queue-box{position:static}
+}
+@media(max-width:780px){
+  .ranked-class-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ranked-pill{margin-left:0}
+}
+@media(max-width:520px){
+  .ranked-class-grid{grid-template-columns:1fr}
+}

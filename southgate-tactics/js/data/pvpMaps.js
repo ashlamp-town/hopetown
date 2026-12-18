@@ -1,4 +1,4 @@
-import {parseMapGrid} from './maps.js?v=20261217a';
+import {parseMapGrid} from './maps.js?v=20261218a';
 
 // Both banks mirror each other. Keep map ID 3 for existing 7/8-player defense codes.
 const center=()=>[{x:11,y:6,key:'C'}];

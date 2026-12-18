@@ -1,4 +1,4 @@
-import { mainGameWeapon } from './nft-loadout.js?v=20261217a';
+import { mainGameWeapon } from './nft-loadout.js?v=20261218a';
 
 /**
  * Hope Town / 希望镇 — South Gate tactics: durability (remaining uses) consumed in tactics.

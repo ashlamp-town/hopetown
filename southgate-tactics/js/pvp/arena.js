@@ -1,55 +1,134 @@
-import {maps,nextMap,rotation} from '../data/pvpMaps.js?v=20261217a';
-import {getLang,setLang,toggleLang,pickText as txt} from '../i18n.js?v=20261217a';
-import {sound} from '../engine/audio.js?v=20261217a';
-import {other,newRoom,view,command,tick,defaults,draft,share,alive,squadSizes} from './rules.js?v=20261217a';
-import {Link,saved,forget,sealed,newCode} from './link.js?v=20261217a';
-import {choose} from './defender.js?v=20261217a';
-import {lobby,prepare,picks,records} from './lobby.js?v=20261217a';
-import {$,L,sideName,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20261217a';
-import {fullPlayback,savePlayback} from '../render/playback.js?v=20261217a';
-import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261217a';
-import * as board from './board.js?v=20261217a';
+import {getLang,setLang,toggleLang} from '../i18n.js?v=20261218a';
+import {sound} from '../engine/audio.js?v=20261218a';
+import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=20261218a';
+import {RankedLink,readAccountSession,savedMatch,forgetMatch,fetchArenaStats} from './link.js?v=20261218a';
+import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=20261218a';
+import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20261218a';
+import {fullPlayback,savePlayback} from '../render/playback.js?v=20261218a';
+import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261218a';
+import * as board from './board.js?v=20261218a';
 
-const storedMap=Number(localStorage.getItem('ht-next-field'));
-const options=new URLSearchParams(location.search);
-const field=rotation.includes(storedMap)?storedMap:4;
-const size=Number(options.get('size'));
-let cfg={...defaults,map:field,size:squadSizes.includes(size)?size:defaults.size},mode='',room,link,me,state,team,defense,aiTimer;
+const LINEUP_CACHE_KEY='ht-ranked-10v10-lineup-v1';
+
+let session=readAccountSession();
 let nftParty=readSavedGameParty();
-let chain=Promise.resolve(),animating=false,pending=false,quick=!fullPlayback();
+let weaponChoices={};
+let lineup=[];
+let lineupTouched=false;
+let previewMap=4;
+let serverStats=null;
+let queueState=null;
+let queueTickTimer=null;
+let statsTimer=null;
+
+let mode='lobby'; // 'lobby' | 'queuing' | 'match'
+let link=null;
+let me=null;
+let state=null;
+let chain=Promise.resolve();
+let animating=false;
+let pending=false;
+let quick=!fullPlayback();
+
 setLang(new URLSearchParams(location.search).get('lang'));
 sound.setMuted(localStorage.getItem('ht-muted')==='1');
-document.addEventListener('pointerdown',()=>{sound.unlock();sound.playBgm(state?.game?'battle':'town')},{once:true});
+document.addEventListener('pointerdown',()=>{sound.unlock();sound.playBgm(mode==='match'?'battle':'town')},{once:true});
 document.addEventListener('click',e=>{if(e.target.closest('button'))sound.uiSelect()});
+
 const errors=()=>({
-  invalid:L('请检查配置，或刷新恢复房间','Check selection or reload the room'),
-  full:L('房间已满','Room full'),missing:L('未找到房间，请确认房间码或房主是否在线','Room unavailable. Check code or host.'),
+  invalid:L('请求无效，请检查阵容后重试','Invalid request. Check your squad and retry.'),
+  account:L('未检测到有效的主游戏登录账户','No valid signed-in Hope Town account detected.'),
+  in_match:L('该账户正在一场 10v10 对局中，无法重复匹配','This account is already in an active 10v10 match.'),
+  squad_size:L('固定 10v10 排位必须恰好选择 10 名角色 NFT','Ranked 10v10 requires exactly 10 character NFTs.'),
+  duplicate_nft:L('不能重复上阵同一个 NFT','Duplicate NFT detected in lineup.'),
+  nft_downed:L('阵容中包含已倒下的 NFT，无法出战','Downed NFTs cannot enter Ranked.'),
+  weapon:L('所选武器不可用或需要转职','Selected weapon is unavailable or requires promotion.'),
+  full:L('服务器对局已满，请稍后再试','Arena server is full. Try again soon.'),
+  missing:L('对局已失效或不存在','Match no longer exists.'),
   stale:L('棋局已更新，请重新选择','Position updated. Select again.'),
   offline:L('正在重连，计时继续…','Reconnecting. Clock running…'),
-  turn:L('行动权已切换','Turn changed'),desync:L('战报校验不一致，请刷新恢复','Replay mismatch. Reload to recover.'),
-  network:L('连接失败，请确认房主服务已启动','Connection failed. Check the host service.')
+  turn:L('行动权已切换','Turn changed.'),
+  desync:L('战报校验不一致，请刷新恢复','Replay mismatch. Reload to recover.'),
+  network:L('无法连接排位匹配服务，请确认服务器已启动','Cannot reach ranked matchmaking server.')
 });
+
 function status(msg){
   $('status').textContent=msg?errors()[msg]||errors().network:'';
-  if(msg==='missing'||msg==='full'){
-    $('status').insertAdjacentHTML('beforeend',btn('reset',L('返回大厅','Lobby'),'plain'));
-    on('reset',home);
+  if(msg==='missing'){
+    $('status').insertAdjacentHTML('beforeend',btn('reset',L('返回排位大厅','Back to Lobby'),'plain'));
+    on('reset',goLobby);
   }
 }
-window.addEventListener('pageshow',event=>{
-  if(event.persisted){quick=!fullPlayback();board.speed(quick);nav()}
-});
+
+function currentAccount(){
+  session=readAccountSession()||session;
+  return session?.address||null;
+}
+
+function loadCachedLineup(){
+  try{
+    const acct=currentAccount();
+    const raw=sessionStorage.getItem(LINEUP_CACHE_KEY);
+    if(!raw)return;
+    const data=JSON.parse(raw);
+    if(acct&&data.account&&data.account!==acct)return;
+    if(data.weaponChoices&&typeof data.weaponChoices==='object')weaponChoices=data.weaponChoices;
+    if(Array.isArray(data.lineup)){
+      lineupTouched=true;
+      lineup=syncLineupWithParty(data.lineup,nftParty,weaponChoices);
+    }
+  }catch{}
+}
+
+function saveCachedLineup(){
+  try{
+    sessionStorage.setItem(LINEUP_CACHE_KEY,JSON.stringify({
+      account:currentAccount(),
+      weaponChoices,
+      lineup:lineup.map(x=>({tokenId:x.tokenId,slot:x.slot,weaponKey:x.weaponKey}))
+    }));
+  }catch{}
+}
+
+function refreshLineupFromParty(){
+  if(lineupTouched){
+    lineup=syncLineupWithParty(lineup,nftParty,weaponChoices);
+  }else if(healthyNfts(nftParty).length>=SQUAD_SIZE){
+    lineup=autoPickTen(nftParty,weaponChoices);
+  }else{
+    lineup=autoPickTen(nftParty,weaponChoices);
+  }
+  saveCachedLineup();
+}
+
+function stopTimers(){
+  clearInterval(queueTickTimer);queueTickTimer=null;
+  clearInterval(statsTimer);statsTimer=null;
+}
+
+function startLobbyStatsPolling(){
+  clearInterval(statsTimer);
+  const poll=async()=>{
+    if(mode==='match')return;
+    const s=await fetchArenaStats();
+    serverStats=s;
+    if(mode==='lobby'||mode==='queuing')drawLobby();
+  };
+  poll();
+  statsTimer=setInterval(poll,6000);
+}
+
 function nav(){
   document.documentElement.lang=getLang()==='zh'?'zh-CN':'en';
-  const code=link?.info?.code;
-  $('nav').innerHTML=`<button id="home" class="brand"><span>✦</span>${L('希望镇','Hope Town')} <small>${code||L('南门讨伐','South Gate')}</small></button>
-    <div class="row">${!mode?btn('demo',L('演出鉴赏','Showcase')):''}${btn('help',L('规则','Rules'))+btn('speed',speedLabel(quick))+btn('mute',soundLabel())+btn('language',L('EN','中文'))}</div>`;
+  const sub=mode==='match'&&state?.matchId?`10v10 · ${state.matchId.slice(0,7)}`:L('返回南门','South Gate');
+  $('nav').innerHTML=`<button id="home" class="brand"><span>✦</span>${L('希望镇','Hope Town')} <small>${escapeHtml(sub)}</small></button>
+    <div class="row">${btn('help',L('规则','Rules'))+btn('speed',speedLabel(quick))+btn('mute',soundLabel())+btn('language',L('EN','中文'))}</div>`;
   on('home',()=>{
-    if(!mode)location.href='index.html?lang='+getLang();
+    if(mode==='lobby')location.href='index.html?lang='+getLang();
+    else if(mode==='queuing')cancelMatchmaking();
     else if(state?.game&&!state.game.winner)askResign();
-    else home();
+    else goLobby();
   });
-  if(!mode)on('demo',()=>location.href='arena.html?demo=1&lang='+getLang());
   on('help',help);
   $('speed').setAttribute('aria-pressed',String(!quick));
   on('speed',()=>{quick=!quick;savePlayback(!quick);board.speed(quick);nav()});
@@ -57,28 +136,169 @@ function nav(){
   on('language',()=>{
     if(animating||pending)return;
     toggleLang();history.replaceState(null,'','?lang='+getLang());nav();
-    if(!mode)lobby(cfg,start,join,nftParty);
-    else if(state?.game){mount();if(state.game.winner)result()}
-    else if(state||mode==='save')prep();
+    if(mode==='match'&&state?.game){mount();if(state.game.winner)result()}
+    else drawLobby();
   });
 }
-function home(){
-  if(state?.game?.winner)cfg={...cfg,map:nextMap(state.cfg.map)};
-  clearTimeout(aiTimer);board.stop();link?.close();forget();link=null;state=null;room=null;
-  mode='';me=null;team=null;defense=null;pending=false;
-  status('');dismiss();nav();lobby(cfg,start,join,nftParty);if(sound.unlocked)sound.playBgm('town');
+
+function drawLobby(){
+  renderLobby({
+    account:currentAccount(),
+    nftParty,
+    lineup,
+    weaponChoices,
+    previewMap,
+    serverStats,
+    queueState,
+    onSelectPreviewMap:id=>{previewMap=id;drawLobby()},
+    onChangeLineup:next=>{
+      lineupTouched=true;
+      lineup=syncLineupWithParty(next,nftParty,weaponChoices);
+      saveCachedLineup();
+      drawLobby();
+    },
+    onChangeWeapon:(tokenId,key)=>{
+      weaponChoices[tokenId]=key;
+      lineup=lineup.map(x=>x.tokenId===tokenId?{...x,weaponKey:key}:x);
+      saveCachedLineup();
+      drawLobby();
+    },
+    onAutoFill:()=>{
+      lineupTouched=true;
+      lineup=autoPickTen(nftParty,weaponChoices);
+      saveCachedLineup();
+      drawLobby();
+    },
+    onClear:()=>{
+      lineupTouched=true;
+      lineup=[];
+      saveCachedLineup();
+      drawLobby();
+    },
+    onStartQueue:startMatchmaking,
+    onCancelQueue:cancelMatchmaking
+  });
 }
-function mount(){board.mount(state.game,mode==='hot'?null:me,submit,quick,askResign)}
+
+function goLobby(){
+  stopTimers();
+  board.stop();
+  link?.close();
+  link=null;
+  state=null;
+  me=null;
+  queueState=null;
+  pending=false;
+  mode='lobby';
+  status('');
+  dismiss();
+  nav();
+  drawLobby();
+  startLobbyStatsPolling();
+  if(sound.unlocked)sound.playBgm('town');
+}
+
+function buildPayloadTeam(){
+  return lineup.map(({slot,weaponKey,nft})=>({
+    slot,
+    weaponKey,
+    nft:{
+      tokenId:nft.tokenId,
+      classKey:nft.classKey,
+      level:nft.level,
+      promoted:!!nft.promoted,
+      maxHp:nft.maxHp,
+      hp:nft.hp,
+      str:nft.str,
+      skill:nft.skill,
+      spd:nft.spd,
+      luck:nft.luck,
+      def:nft.def,
+      weaponId:nft.weaponId,
+      weaponUses:nft.weaponUses,
+      equippedRowId:nft.equippedRowId,
+      pack:nft.pack||[]
+    }
+  }));
+}
+
+async function startMatchmaking(){
+  const acct=currentAccount();
+  if(!acct){flash(errors().account);return}
+  if(lineup.length!==SQUAD_SIZE){flash(errors().squad_size);return}
+  if(mode==='queuing')return;
+
+  dismiss();
+  board.stop();
+  link?.close();
+  state=null;
+  me=null;
+  pending=false;
+  mode='queuing';
+  queueState={searching:true,startedAt:Date.now(),queueSize:1};
+  status('');
+  nav();
+  drawLobby();
+
+  clearInterval(queueTickTimer);
+  queueTickTimer=setInterval(()=>{
+    const el=$('queueElapsed');
+    if(el&&queueState?.startedAt)el.textContent=formatElapsed(Date.now()-queueState.startedAt);
+  },500);
+
+  const conn=link=new RankedLink(receive,status);
+  try{
+    await conn.queue({
+      account:acct,
+      team:buildPayloadTeam(),
+      authToken:session?.token||null,
+      onQueued:p=>{
+        if(conn.closed||mode!=='queuing')return;
+        if(p.status==='cancelled'||p.status==='replaced'||p.status==='expired'){
+          if(p.status==='expired')flash(L('排位队列已超时，请重新匹配','Queue timed out. Please queue again.'));
+          goLobby();
+          return;
+        }
+        queueState={searching:true,startedAt:queueState?.startedAt||Date.now(),queueSize:p.queueSize||1};
+        drawLobby();
+      },
+      onMatched:()=>{
+        clearInterval(queueTickTimer);queueTickTimer=null;
+        clearInterval(statsTimer);statsTimer=null;
+        queueState=null;
+        mode='match';
+      }
+    });
+  }catch(e){
+    if(conn.closed)return;
+    goLobby();
+    flash(errors()[e.message]||errors().network);
+  }
+}
+
+async function cancelMatchmaking(){
+  if(mode!=='queuing')return;
+  const conn=link;
+  const cancelled=conn?await conn.cancelQueue():true;
+  if(cancelled!==false)goLobby();
+}
+
+function mount(){
+  board.mount(state.game,me,submit,quick,askResign);
+}
+
 function askResign(){
   if(animating||pending||state?.game?.winner)return;
-  const side=mode==='hot'?state.game.turn:me;
-  show(`<h2>${sideName(side)} · ${L('确认投降？','Resign this match?')}</h2><div class="pair">${btn('back',L('继续','Continue'))+btn('yes',L('投降','Resign'))}</div>`);
-  on('back',dismiss);on('yes',()=>{dismiss();submit({type:'resign'})});
+  show(`<h2>${sideName(me)} · ${L('确认投降？','Resign this match?')}</h2><div class="pair">${btn('back',L('继续','Continue'))+btn('yes',L('投降','Resign'))}</div>`);
+  on('back',dismiss);
+  on('yes',()=>{dismiss();submit({type:'resign'})});
 }
+
 function review(){
   const game=state.game;
-  const lines=game.log.map((ev,i)=>board.report(ev).replace('<li>',ev.target?
-    '<li><button data-event="'+i+'">▶</button>':'<li><span class="pad"></span>')).join('');
+  const lines=game.log.map((ev,i)=>board.report(ev).replace('<li>',ev.target
+    ?'<li><button data-event="'+i+'">▶</button>'
+    :'<li><span class="pad"></span>')).join('');
   show('<h2>'+L('战局复盘','After action')+'<small>'+L('点 ▶ 重看交战','▶ Replay combat')+'</small></h2><ol class="history">'+lines+'</ol>'+btn('doneReview',L('返回结算','Results'),'gold'));
   on('doneReview',result);
   modal.querySelectorAll('[data-event]').forEach(el=>el.onclick=async()=>{
@@ -87,148 +307,129 @@ function review(){
     finally{animating=false;if(state?.game?.winner)review()}
   });
 }
+
 function result(){
   const g=state.game;
-  const upcoming=nextMap(g.cfg.map);
-  localStorage.setItem('ht-next-field',upcoming);
-  const why={stalemate:L('连续 5 轮无人受伤','Five rounds without damage'),rout:L('全歼对手','Rout'),resign:L('一方投降','Resignation'),spent:L('双方均无法攻击','Both teams out of attacks')}[g.reason];
-  const victory=side=>side==='D'?L('平局','Draw'):sideName(side)+L('胜利',' wins');
-  const againText=L('再来一局','Rematch');
-  const win=victory(g.winner);
-  const again=state.again[me];
+  const why={
+    stalemate:L('连续 5 轮无人受伤','Five rounds without damage'),
+    rout:L('全歼对手','Rout'),
+    resign:L('一方投降','Resignation'),
+    spent:L('双方均无法攻击','Both teams out of attacks')
+  }[g.reason];
+  const victory=side=>side==='D'?L('平局','Draw'):(side===me?L('排位胜利','Victory'):L('排位落败','Defeat'))+' · '+sideName(side);
   const hits=g.log.flatMap(e=>e.events||[]);
   const stat=(label,fn)=>'<div class="resultLine"><b class="B">'+fn('B')+'</b><small>'+label+'</small><b class="R">'+fn('R')+'</b></div>';
-  const details=stat(L('存活','Survivors'),s=>alive(g,s).length)+
+  const details=
+    stat(L('账户','Account'),s=>escapeHtml(shortAccount(g.accounts?.[s])))+
+    stat(L('存活','Survivors'),s=>alive(g,s).length+'/10')+
     stat(L('有效伤害','Damage'),s=>hits.filter(h=>h.actorId[0]===s).reduce((n,h)=>n+h.actualDamage,0))+
     stat(L('命中 / 必杀','Hits / Crits'),s=>hits.filter(h=>h.actorId[0]===s&&h.hit).length+' / '+hits.filter(h=>h.actorId[0]===s&&h.crit).length);
-  show(`<div class="end"><div class="eyebrow">${why}　·　R${g.round}</div><h1 class="${g.winner}">${win}</h1>
-    ${details}${g.log.length?btn('review',L('战局复盘','Review match'),'plain'):''}
-    <h3 class="bonus">${L("获得功勋","Earn Merit")}</h3>
-    <p id="upcoming">${L('下一局 · ','Next · ')+txt(maps[upcoming].name)}</p>
-    <div class="pair">${btn('return',L('返回大厅','Lobby'))+btn('again',again?L('等待对方','Waiting'):againText,'gold',again)}</div>
-    ${state.again[other(me)]?L('对方期待再战','Rival wants a rematch'):''}</div>`);
-  on('review',review);on('return',home);on('again',()=>submit({type:'again'}));
+
+  show(`<div class="end">
+    <div class="eyebrow">10v10 ${L('排位结算','Ranked Results')} · ${why} · R${g.round}</div>
+    <h1 class="${g.winner}">${victory(g.winner)}</h1>
+    ${details}
+    ${g.log.length?btn('review',L('战局复盘','Review match'),'plain'):''}
+    <h3 class="bonus">${L('获得功勋','Earn Merit')}</h3>
+    <div class="pair">${btn('return',L('返回排位大厅','Ranked Lobby'))+btn('requeue',L('再排一局 10v10','Queue Again'),'gold',lineup.length!==SQUAD_SIZE)}</div>
+  </div>`);
+  on('review',review);
+  on('return',goLobby);
+  on('requeue',()=>{forgetMatch();startMatchmaking()});
 }
-modal.addEventListener('cancel',e=>{if($('again')||$('doneReview')){e.preventDefault();if($('doneReview'))result()}});
-function prep(){
-  const pendingTeam=sealed();
-  const own=state?.own||(pendingTeam?.match===state?.match?pendingTeam?.team:null);
-  if(!team)team=picks(cfg.size,own);
-  prepare({cfg,side:me,team,code:link?.info?.code,saving:mode==='save',locked:!!own||pending,
-    joined:state?.seated,enemyReady:state?.ready[other(me)],nftParty,exit:home,
-    confirm:units=>{
-      if(mode==='save'){const code=share(cfg,units);home();records(start,code)}
-      else submit({type:'ready',team:units});
-    }});
-}
-function pass(){
-  page.className='handoff';
-  page.innerHTML=`<div class="box"><h1 class="R">${L('请交给红方','Pass to Red')}</h1>
-    <p>${L('蓝方阵容已封存，红方现在可以开始布阵。','Blue roster locked. Red can deploy privately.')}</p>
-    ${btn('pass',L('开始红方整备','Deploy Red'),'gold')}</div>`;
-  on('pass',prep);
-}
-function local(){
-  receive(structuredClone(view(room,me)),0);
-}
+
+modal.addEventListener('cancel',e=>{
+  if($('requeue')||$('doneReview')){
+    e.preventDefault();
+    if($('doneReview'))result();
+  }
+});
+
 function receive(s,offset){
   chain=chain.then(async()=>{
-    if(!mode)return;
     board.syncClock(offset);
     const old=state;
-    state=s;cfg={...s.cfg};if(link)me=link.info.side;
+    state=s;
+    me=s.side||link?.info?.side||me;
+    mode='match';
+    clearInterval(queueTickTimer);queueTickTimer=null;
+    clearInterval(statsTimer);statsTimer=null;
+    queueState=null;
     nav();
-    if(!s.game){
-      if(old?.match!==s.match){team=null;dismiss();board.stop()}
-      if(mode==='hot'&&s.ready.B&&!s.ready.R&&me==='R')pass();
-      else prep();
-      return;
-    }
-    if(!old?.game||old.match!==s.match){
-      dismiss();mount();if(sound.unlocked)sound.playBgm('battle');
+    if(!old?.game||old.matchId!==s.matchId){
+      dismiss();
+      mount();
+      if(sound.unlocked)sound.playBgm('battle');
     }else if(old.game.log.length!==s.game.log.length||old.game.winner!==s.game.winner){
       animating=true;
       try{await board.advance(s.game)}finally{animating=false}
     }
-    if(s.game.winner){if(!animating)result()}
-    else if(mode==='ai'&&s.game.turn==='R'){
-      clearTimeout(aiTimer);
-      aiTimer=setTimeout(()=>{if(state===s)submit(choose(s.game),'R')},quick?330:730);
+    if(s.game.winner&&!animating){
+      forgetMatch();
+      result();
     }
-  }).catch(e=>{console.error(e);status(e.message);if(state?.game)mount()});
+  }).catch(e=>{
+    console.error(e);
+    status(e.message);
+    if(state?.game)mount();
+  });
 }
-async function submit(action,side=mode==='hot'&&state.game?state.game.turn:me){
-  if(pending||animating)return;
-  const msg={...action,version:state.version,match:state.match};
+
+async function submit(action){
+  if(pending||animating||!link||!state)return;
+  const msg={...action,version:state.version};
   pending=true;
   if(action.type==='move')board.freeze();
   try{
-    if(link){
-      await link.send(msg);
-    }else{
-      command(room,side,msg);
-      if(action.type==='ready'&&mode==='hot'&&side==='B'){me='R';team=null}
-      if(action.type==='again'){
-        command(room,other(side),msg);me='B';team=null;
-        if(mode==='ai')command(room,'R',{type:'ready',match:room.match,team:defense});
-      }
-      local();
-    }
+    await link.send(msg);
   }catch(e){
     flash(errors()[e.message]||errors().network);
     if(state?.game)board.unfreeze();
-    if(room)local();
   }finally{
     pending=false;
-    if(action.type==='ready'&&link&&state&&!state.game)prep();
   }
 }
-async function connect(req){
-  mode='live';
-  if(req.type!=='resume')forget();
+
+async function resumeExistingMatch(){
+  mode='match';
   page.className='handoff';
-  page.innerHTML=`<div class="box"><h2>${L('正在连接房间…','Connecting…')}</h2>${btn('exit',L('取消','Cancel'))}</div>`;
-  on('exit',home);
-  const conn=link=new Link(receive,status);
-  try{await conn.open(req)}
-  catch(e){
+  page.innerHTML=`<div class="box"><h2>${L('正在恢复 10v10 排位对局…','Reconnecting to 10v10 Match…')}</h2>${btn('exit',L('返回大厅','Lobby'))}</div>`;
+  on('exit',()=>{forgetMatch();goLobby()});
+  const conn=link=new RankedLink(receive,status);
+  try{
+    await conn.resume(session?.token||null);
+  }catch(e){
     if(conn.closed)return;
-    if(req.type==='resume'&&e.message!=='missing'){
-      status('offline');setTimeout(()=>{if(!conn.closed)connect(req)},1800);return;
+    if(e.message!=='missing'){
+      status('offline');
+      setTimeout(()=>{if(!conn.closed)resumeExistingMatch()},1800);
+      return;
     }
-    home();flash(errors()[e.message]||errors().network);
+    forgetMatch();
+    goLobby();
   }
 }
-function requireNftParty(){
-  if(nftParty.length>0)return true;
-  flash(L('需要至少 1 个希望镇主游戏已质押角色 NFT 才能参与演武对战','Stake at least 1 character NFT in Hope Town to enter PvP Arena.'));
-  return false;
-}
-function join(code){if(!requireNftParty())return;connect({type:'join',code})}
-function start(name,imported){
-  if(!requireNftParty())return;
-  if(name==='create'||name==='direct')return connect({type:'create',cfg,code:name==='direct'?newCode():undefined});
-  mode=name;me=name==='save'?'R':'B';team=null;
-  if(imported)cfg=imported.cfg;
-  if(mode==='save')return prep();
-  room=newRoom(cfg);room.seated=true;
-  if(mode==='ai'){
-    defense=imported?.team||draft(cfg.size,true);
-    command(room,'R',{type:'ready',match:1,team:defense});
+
+window.addEventListener('pageshow',event=>{
+  if(event.persisted){quick=!fullPlayback();board.speed(quick);nav()}
+});
+
+window.addEventListener('message',event=>{
+  const data=event?.data;
+  if(data&&data.type==='hopetown-party'){
+    const acct=normalizeAccount(data.account||data.address);
+    if(acct)session={address:acct,token:session?.token||null};
   }
-  local();
-}
-setInterval(()=>{if(room&&tick(room,Date.now()))local()},220);
+});
+
 listenForGameParty(list=>{
   nftParty=Array.isArray(list)?list:[];
-  if(!mode)lobby(cfg,start,join,nftParty);
-  else if(state&&!state.game)prep();
+  refreshLineupFromParty();
+  if(mode==='lobby')drawLobby();
 });
+
+loadCachedLineup();
+refreshLineupFromParty();
 nav();
-const invite=new URLSearchParams(location.search).get('join');
-if(invite&&/^(T[0-9]{5}|[0-9]{6})$/.test(invite)&&!saved()){
-  history.replaceState(null,'','?lang='+getLang());
-  if(nftParty.length>0)join(invite);
-  else{home();requireNftParty()}
-}else if(saved())connect({type:'resume'});
-else home();
+if(savedMatch())resumeExistingMatch();
+else goLobby();

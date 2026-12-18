@@ -1,18 +1,19 @@
-import {openForecast,cycleGear} from './forecast.js?v=20261217a';
-import {actionMenu,placeMenu,menuKey} from './actions.js?v=20261217a';
-import {WEAPONS} from '../data/units.js?v=20261217a';
-import {getMoveCost} from '../data/terrains.js?v=20261217a';
-import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261217a';
-import {MapRenderer} from '../render/mapRenderer.js?v=20261217a';
-import {arenaLandscape} from '../render/playback.js?v=20261217a';
-import {BattleScenePlayer} from '../render/battleScene.js?v=20261217a';
-import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261217a';
-import {sound} from '../engine/audio.js?v=20261217a';
-import {maps} from '../data/pvpMaps.js?v=20261217a';
-import {pickText as txt} from '../i18n.js?v=20261217a';
-import {calcAttackSpeed} from '../../lib/combat.js?v=20261217a';
-import {other,free,alive,terrain,replay,equip} from './rules.js?v=20261217a';
-import {$,L,sideName,cls,button as btn,on,show,dismiss,flash,modal,page} from './ui.js?v=20261217a';
+import {openForecast,cycleGear} from './forecast.js?v=20261218a';
+import {actionMenu,placeMenu,menuKey} from './actions.js?v=20261218a';
+import {WEAPONS} from '../data/units.js?v=20261218a';
+import {mainGameWeapon} from '../nft-loadout.js?v=20261218a';
+import {getMoveCost} from '../data/terrains.js?v=20261218a';
+import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261218a';
+import {MapRenderer} from '../render/mapRenderer.js?v=20261218a';
+import {arenaLandscape} from '../render/playback.js?v=20261218a';
+import {BattleScenePlayer} from '../render/battleScene.js?v=20261218a';
+import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261218a';
+import {sound} from '../engine/audio.js?v=20261218a';
+import {maps} from '../data/pvpMaps.js?v=20261218a';
+import {pickText as txt} from '../i18n.js?v=20261218a';
+import {calcAttackSpeed} from '../../lib/combat.js?v=20261218a';
+import {other,free,alive,terrain,replay,equip} from './rules.js?v=20261218a';
+import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=20261218a';
 
 function cutScene(game,ev){
   const scene=replay(game,ev);
@@ -48,14 +49,17 @@ const triangle=m=>m>0?'▲':m<0?'▼':'';
 export function report(e){
   const u=byId(e.id),v=byId(e.target);
   let line=mark(u)+' '+(e.timeout?L('超时','Time'):coord(e.path[0]))+(e.path.length>1?' → '+coord(e):v?'':' · '+L('待机','Wait'));
-  if(e.equip)line+=' · '+L('换装 ','Equipped ')+txt(WEAPONS[e.equip].name);
+  if(e.equip){
+    const eq=mainGameWeapon(e.equip)||WEAPONS[e.equip];
+    if(eq)line+=' · '+L('换装 ','Equipped ')+txt(eq.name);
+  }
   if(e.claim)line+=' · '+L('占领','Took ')+cartName(e.claim);
   if(e.cart)line+='<b class="bonus"> · '+cartName(e.cart.key)+' '+e.cart.left+'/3</b>';
   if(v){
     line+=' ⚔ '+mark(v)+' '+triangle(e.triangle);
     line+='<div>'+e.events.map(a=>{
       const bonus=a.side==='attacker'?e.effective:e.counterEffective;
-      return mark(byId(a.actorId))+(bonus?L('克制',' ×2'):'')+(a.isFollowUp?L('追',' +'):'')+
+      return mark(byId(a.actorId))+(bonus?L('克制',' ×3'):'')+(a.isFollowUp?L('追',' +'):'')+
         (a.crit?`<b class="bonus">${L('必杀',' CRIT')}</b>`:'')+
         (a.hit?' −'+a.actualDamage:L(' 闪避',' Miss'))+(a.targetHpAfter===0?' ↓':'');
     }).join(' · ')+'</div>';
@@ -63,15 +67,18 @@ export function report(e){
   return `<li><small>R${e.round}</small><div>${line}</div></li>`;
 }
 function bar(){
-  const part=s=>`<div class="army ${s} ${g.turn===s?'now':''}"><div><b>${sideName(s)}${viewer===s?L(' · 我',' · You'):''}</b><small>${L('可动','Ready')} ${free(g,s).length}</small></div><strong>${alive(g,s).length}<em> ${L('存活','alive')}</em></strong></div>`;
+  const part=s=>{
+    const acct=g.accounts?.[s]?` · ${escapeHtml(shortAccount(g.accounts[s]))}`:'';
+    return `<div class="army ${s} ${g.turn===s?'now':''}"><div><b>${sideName(s)}${viewer===s?L('（我）',' (You)'):''}</b><small>${L('可动','Ready')} ${free(g,s).length}${acct}</small></div><strong>${alive(g,s).length}<em>/10</em></strong></div>`;
+  };
   $('armyBar').innerHTML=part('B')+`<div class="clock"><b>R${g.round}</b><span class="${g.turn}">${sideName(g.turn)} ${L('行动','to move')}</span><strong id="timer"></strong></div>`+part('R');
   const quiet=g.lastDamageRound===null?0:g.round-g.lastDamageRound-1;
-  $('cartPanel').innerHTML=txt(map.name)+(quiet>0&&!g.winner?' · '+L('无伤轮数 ','Quiet rounds ')+quiet+'/5':'');
+  $('cartPanel').innerHTML=txt(map.name)+' · 10v10'+(quiet>0&&!g.winner?' · '+L('无伤轮数 ','Quiet rounds ')+quiet+'/5':'');
   if(g.carts.length)$('cartPanel').innerHTML+='<div class="carts">'+g.carts.map(c=>{
     const side=holder(g,c)?.side;
-    return `<span class="${side||'bonus'}">${cartName(c.key)} L7 · ${side?sideName(side):L('中立','Free')}<br>${L("剩余 ","Shots ")}${c.left}/3　${!c.left?L('耗尽','Empty'):c.fired===g.round?L('已用','Spent'):L('可用','Ready')}</span>`;
+    return `<span class="${side||'bonus'}">${cartName(c.key)} L7 · ${side?sideName(side):L('中立','Free')}<br>${L('剩余 ','Shots ')}${c.left}/3　${!c.left?L('耗尽','Empty'):c.fired===g.round?L('已用','Spent'):L('可用','Ready')}</span>`;
   }).join('')+'</div>';
-  $('log').innerHTML=g.log.slice().reverse().map(report).join('')||`<p>${L('全歼对手获胜。弓手站在 L7 或紧邻占住长弩的队友即可使用。','Rout all enemies. An archer can use the ballista on L7 or stand beside its guard.')}</p>`;
+  $('log').innerHTML=g.log.slice().reverse().map(report).join('')||`<p>${L('10v10 真实 NFT 排位对战，全歼对手获胜。弓手站在 L7 或紧邻占住长弩的队友即可使用。','Ranked 10v10 real-NFT battle. Rout all 10 rivals to win. Archers can fire L7 on it or beside an ally holding it.')}</p>`;
   $('log').scrollTop=0;
   zone=new Set();
   for(const u of alive(g,other(team())))for(const k of addThreat(g,u,computeMoveAndAttackRange(u,map,g.units)).attackable)zone.add(k);
@@ -85,11 +92,14 @@ function detail(){
   $('land').innerHTML=`<b>${coord(p)} · ${txt(land.name)}</b>　${L('防','Def')} +${land.def}　${L('避','Avo')} ${land.avo>=0?'+':''}${land.avo}`;
   const cost=getMoveCost(land.id,sel?.moveType||u?.moveType||'infantry');
   if(sel||u||!cost)$('land').textContent+='　'+(cost?L('耗移 ','Cost ')+cost:L('不可通行','Blocked'));
+  const wepLabel=u?(u.weapon?`${txt(u.weapon.name)} (${u.weapon.uses}/${u.weapon.maxUses})`:L('未装备武器','Unequipped')):'';
   $('intel').innerHTML=u?`<img class="${u.side}" src="${u.portrait}"><div>
-  <b class="${u.side}">${sideName(u.side)} · ${cls(u)} ${u.acted?'✓':''}</b><br>${txt(u.weapon.name)} · HP ${u.hp}/${u.maxHp}
-  <br><small>${L('攻速','AS')} ${calcAttackSpeed(u,u.weapon)}　${L('防','Def')} ${u.stats.def}　${L('移动','Move')} ${u.mov}</small></div>`:
-  `<p>${L('指向棋子查看属性，按 E 查看敌方威胁。','Inspect units with the cursor. E shows threats.')}</p>`;
-  $('hint').textContent=busy?L('行军中…','Resolving…'):!mine()?L('等待对方行动','Rival to move'):
+  <b class="${u.side}">${sideName(u.side)} · ${cls(u)} ${u.acted?'✓':''}</b>
+  <small style="display:block;color:#ffe28a">Lv.${u.level}${u.promoted?L(' ✦ 已转职',' ✦ Promoted'):''} · HP ${u.hp}/${u.maxHp}</small>
+  <span>${wepLabel}</span>
+  <br><small>${L('力','Str')} ${u.stats.str}　${L('攻速','AS')} ${calcAttackSpeed(u,u.weapon)}　${L('防','Def')} ${u.stats.def}　${L('移','Mov')} ${u.mov}</small></div>`:
+  `<p>${L('指向棋子查看真实 NFT 属性，按 E 查看敌方威胁。','Inspect real NFT stats with the cursor. Press E for threats.')}</p>`;
+  $('hint').textContent=busy?L('行军中…','Resolving…'):!mine()?L('等待对手行动','Rival to move'):
     pos?(phase==='aim'?L('选择红框目标 · X 返回','Choose a target · X Back'):L('选择行动 · X 返回','Choose action · X Back')):
     sel?cls(sel)+' · '+L('选择落点或敌人','Choose tile or foe'):L('选择未行动的棋子','Select a ready unit');
   siegeInfo(p);
@@ -142,7 +152,7 @@ function change(mode){
   phase=mode;cursor=pos;
   const foes=hitTargets(pos);
   actionMenu({u:sel,coord:coord(pos),count:foes.length,mode,change,commit,cancel,
-    swap:id=>{sel=equip(sel,id);change('menu')},
+    swap:key=>{sel=equip(sel,key);change('menu')},
     attack:()=>{
       if(!foes.length)return;
       hideActions();phase='aim';cursor=foes[0];detail();
@@ -164,13 +174,23 @@ function select(u){
 function cycle(){
   if(!mine())return;
   const list=free(g,g.turn);
+  if(!list.length)return;
   select(list[(list.indexOf(sel)+1)%list.length]);
 }
 function commit(v){
   if(!mine()||!sel)return;
   const {x,y}=pos||sel;
+  const orig=byId(sel.id);
   submitted={id:sel.id,x,y};
-  dismiss();send({type:'move',id:sel.id,x,y,target:v?.id,weaponId:sel.weapon.id===byId(sel.id).weapon.id?undefined:sel.weapon.id});
+  dismiss();
+  send({
+    type:'move',
+    id:sel.id,
+    x,
+    y,
+    target:v?.id,
+    weaponKey:sel.nftActiveKey===orig.nftActiveKey?undefined:sel.nftActiveKey
+  });
 }
 function predict(v){
   target=v;
@@ -280,7 +300,6 @@ export async function advance(next){
       }
     }
     renderer.unitAnimOverrides.clear();
-
   }
   g=next;busy=false;ready();
 }

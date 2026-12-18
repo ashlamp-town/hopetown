@@ -1,115 +1,230 @@
-import {newRoom,view,command,tick,randomSeed} from './rules.js?v=20261217a';
+import {normalizeAccount} from './rules.js?v=20261218a';
 
+const MATCH_STORAGE_KEY='ht-ranked-10v10-match';
+const AUTHORITY_SESSION_KEY='ashlamp-authority-session-v1';
+const TOWN_SAVE_KEY='ashlamp-town-save-v1';
+/** Live authority server that hosts POST /arena-api (GitHub Pages cannot). */
+const AUTHORITY_BASE='https://64.177.59.226.sslip.io';
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-const save=(name,data)=>sessionStorage.setItem('ht-valley2-'+name,JSON.stringify(data));
-const read=name=>JSON.parse(sessionStorage.getItem('ht-valley2-'+name)||'null');
-const ids=['link','host','sealed'];
-export function forget(){for(const key of ids)sessionStorage.removeItem('ht-valley2-'+key)}
-export const saved=()=>read('link');
-export function newCode(){return 'T'+String(10000+randomSeed()%90000)}
-async function post(data){
-  const res=await fetch('arena-api',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(data),signal:AbortSignal.timeout(23000)});
+
+/**
+ * Resolve the ranked matchmaking endpoint.
+ * - Same-origin relative `arena-api` when the page is served by ashlamp-server
+ *   or the standalone tactics server (localhost / sslip authority host).
+ * - Absolute authority URL when the static game is on hopetown.win / GitHub Pages,
+ *   because those hosts cannot serve /arena-api (Cloudflare only proxies /hopetown/* files).
+ * - Optional override: window.__HOPE_TOWN_ARENA_API__
+ */
+export function arenaApiUrl(){
+  try{
+    if(typeof window!=='undefined'&&typeof window.__HOPE_TOWN_ARENA_API__==='string'&&window.__HOPE_TOWN_ARENA_API__){
+      return window.__HOPE_TOWN_ARENA_API__;
+    }
+  }catch{}
+  try{
+    const host=String(location.hostname||'');
+    if(host==='hopetown.win'||host.endsWith('.hopetown.win')||host==='ashlamp-town.github.io'){
+      return AUTHORITY_BASE+'/arena-api';
+    }
+    // Authority host itself, or local standalone / proxied server.
+    if(host==='64.177.59.226.sslip.io'||host==='127.0.0.1'||host==='localhost'){
+      return 'arena-api';
+    }
+  }catch{}
+  return 'arena-api';
+}
+
+export function saveMatch(info){
+  try{sessionStorage.setItem(MATCH_STORAGE_KEY,JSON.stringify(info))}catch{}
+}
+export function savedMatch(){
+  try{return JSON.parse(sessionStorage.getItem(MATCH_STORAGE_KEY)||'null')}catch{return null}
+}
+export function forgetMatch(){
+  try{sessionStorage.removeItem(MATCH_STORAGE_KEY)}catch{}
+}
+
+/**
+ * Read the signed-in Hope Town account address (and optional Bearer token)
+ * from the main game's authority session or saved game state.
+ * Tactics never connects a wallet directly.
+ */
+export function readAccountSession(){
+  try{
+    const raw=localStorage.getItem(AUTHORITY_SESSION_KEY);
+    if(raw){
+      const row=JSON.parse(raw);
+      const addr=normalizeAccount(row?.address);
+      const expired=typeof row?.expiresAt==='number'&&row.expiresAt<=Date.now();
+      if(addr&&!expired){
+        return {address:addr,token:typeof row.token==='string'&&row.token?row.token:null};
+      }
+    }
+  }catch{}
+  try{
+    const raw=localStorage.getItem(TOWN_SAVE_KEY);
+    if(raw){
+      const save=JSON.parse(raw);
+      const addr=normalizeAccount(save?.address||save?.wallet||save?.account);
+      if(addr)return {address:addr,token:null};
+    }
+  }catch{}
+  return null;
+}
+
+async function post(data,authToken=null){
+  const headers={'Content-Type':'application/json'};
+  if(authToken)headers.Authorization='Bearer '+authToken;
+  const res=await fetch(arenaApiUrl(),{
+    method:'POST',
+    headers,
+    body:JSON.stringify(data),
+    signal:AbortSignal.timeout(23000)
+  });
   const packet=await res.json();
-  if(packet.error)throw Error(packet.error);
-  if(!packet.state)throw Error('network');
+  if(packet.error)throw new Error(packet.error);
   return packet;
 }
-// A single tab hosts direct games. A sealed guest roster stays on the guest until blue locks.
-export class Link{
+
+export async function fetchArenaStats(){
+  try{
+    return await post({type:'stats'});
+  }catch{
+    return null;
+  }
+}
+
+export class RankedLink{
   constructor(receive,status){
-    this.receive=receive;this.status=status;this.v=-1;this.closed=false;
+    this.receive=receive;
+    this.status=status;
+    this.v=-1;
+    this.closed=false;
+    this.ticket=null;
+    this.info=null;
+    this.authToken=null;
   }
-  accept(p){
+
+  accept(packet){
+    if(this.closed||!packet?.state)return;
+    this.status('');
+    if(packet.state.version<=this.v)return;
+    this.v=packet.state.version;
+    this.receive(packet.state,packet.now-Date.now());
+  }
+
+  async queue({account,team,authToken,onQueued,onMatched}){
+    this.authToken=authToken||null;
+    this._account=account;
+    this._onMatched=onMatched;
+    const first=await post({type:'queue',account,team},this.authToken);
     if(this.closed)return;
-    this.last=Date.now();this.status('');
-    if(p.state.version<=this.v)return;
-    this.v=p.state.version;
-    this.receive(p.state,p.now-Date.now());
-  }
-  async open(request){
-    const fresh=request.type!=='resume';
-    let info=fresh?null:read('link');
-    if(fresh&&request.code?.startsWith('T')){
-      info={code:request.code,side:request.type==='create'?'B':'R',key:Array.from({length:4},randomSeed).join('-')};
-      if(info.side==='B') save('host',{room:newRoom(request.cfg),guest:null});
+    if(first.status==='matched'){
+      this._enterMatch(first,account,onMatched);
+      return;
     }
-    if(info?.code.startsWith('T')){
-      this.info=info;this.direct();return;
-    }
-    const p=await post(fresh?request:{...info,type:'sync'});
-    if(this.closed)return;
-    if(fresh)info={code:p.code,side:p.side,key:p.key};
-    save('link',info);this.info=info;this.accept(p);this.poll();
+    this.ticket=first.ticket;
+    onQueued?.(first);
+    this._pollQueue(account,onQueued,onMatched);
   }
-  async poll(){
-    while(!this.closed){
-      try{this.accept(await post({...this.info,type:'sync',version:this.v}))}
-      catch(e){
+
+  async _pollQueue(account,onQueued,onMatched){
+    while(!this.closed&&this.ticket){
+      try{
+        const p=await post({type:'poll_queue',ticket:this.ticket},this.authToken);
         if(this.closed)return;
-        if(e.message==='missing'){this.close();this.status('missing');break}
-        this.status('offline');await pause(1100);
+        this.status('');
+        if(p.status==='matched'){
+          this.ticket=null;
+          this._enterMatch(p,account,onMatched);
+          return;
+        }
+        if(p.status==='cancelled'||p.status==='replaced'||p.status==='expired'){
+          this.ticket=null;
+          onQueued?.(p);
+          return;
+        }
+        onQueued?.(p);
+      }catch(e){
+        if(this.closed)return;
+        if(e.message==='missing'){
+          this.ticket=null;
+          onQueued?.({status:'expired'});
+          return;
+        }
+        this.status('offline');
+        await pause(1100);
       }
     }
   }
-  direct(){
-    const {code,side,key}=this.info;
-    this.bc=new BroadcastChannel('ht-valley2-'+code);
-    this.last=Date.now();
-    if(side==='B'){
-      this.host=read('host');
-      const h=this.host;
-      if(!h)throw Error('missing');
-      save('link',this.info);
-      this.publish=()=>{
-        save('host',h);
-        this.accept({state:structuredClone(view(h.room,'B')),now:Date.now()});
-        if(h.guest)this.bc.postMessage({to:h.guest,now:Date.now(),state:view(h.room,'R')});
-      };
-      this.bc.onmessage=({data:m})=>{
-        if(!m.from)return;
-        if(!h.guest&&m.ping){
-          h.guest=m.from;h.room.seated=true;h.room.version++;
+
+  async cancelQueue(){
+    const t=this.ticket;
+    this.ticket=null;
+    if(!t)return true;
+    try{
+      const p=await post({type:'cancel_queue',ticket:t},this.authToken);
+      if(p.status==='matched'&&!this.closed){
+        this._enterMatch(p,this._account,this._onMatched);
+        return false;
+      }
+    }catch{}
+    return true;
+  }
+
+  _enterMatch(packet,account,onMatched){
+    const info={matchId:packet.matchId,side:packet.side,key:packet.key,account:account||packet.state?.accounts?.[packet.side]||null};
+    saveMatch(info);
+    this.info=info;
+    onMatched?.(packet);
+    this.accept(packet);
+    this._pollMatch();
+  }
+
+  async resume(authToken=null){
+    this.authToken=authToken||null;
+    const info=savedMatch();
+    if(!info?.matchId||!info?.key)throw new Error('missing');
+    const p=await post({type:'sync',matchId:info.matchId,key:info.key,version:-1},this.authToken);
+    if(this.closed)return;
+    this.info=info;
+    this.accept(p);
+    this._pollMatch();
+  }
+
+  async _pollMatch(){
+    while(!this.closed&&this.info){
+      try{
+        const p=await post({type:'sync',matchId:this.info.matchId,key:this.info.key,version:this.v},this.authToken);
+        this.accept(p);
+        if(p.state?.game?.winner){
+          forgetMatch();
+          break;
         }
-        if(m.from!==h.guest){this.bc.postMessage({to:m.from,error:'full'});return}
-        if(m.action){
-          try{command(h.room,'R',m.action)}
-          catch(e){this.bc.postMessage({to:m.from,error:e.message})}
+      }catch(e){
+        if(this.closed)return;
+        if(e.message==='missing'){
+          forgetMatch();
+          this.close();
+          this.status('missing');
+          break;
         }
-        if(m.ping&&m.v===h.room.version)this.bc.postMessage({to:h.guest,pong:true});
-        else this.publish();
-      };
-      this.publish();
-      this.interval=setInterval(()=>{if(tick(h.room,Date.now()))this.publish()},250);
-    }else{
-      this.bc.onmessage=({data:p})=>{
-        if(p.to!==key)return;
-        this.last=Date.now();
-        if(p.error){this.status(p.error);return}
-        if(p.pong){this.status('');return}
-        save('link',this.info);this.current=p.state;
-        this.accept(p);this.flush();
-      };
-      const ping=()=>{
-        this.bc.postMessage({from:key,ping:true,v:this.v});
-        if(Date.now()-this.last>4200)this.status(this.v<0?'missing':'offline');
-        this.flush();
-      };
-      ping();this.interval=setInterval(ping,1150);
+        this.status('offline');
+        await pause(1100);
+      }
     }
   }
-  flush(){
-    const c=read('sealed'),s=this.current;
-    if(!c||!s)return;
-    if(c.match!==s.match||s.ready.R)sessionStorage.removeItem('ht-valley2-sealed');
-    else if(s.ready.B)this.bc.postMessage({from:this.info.key,action:c});
+
+  async send(action){
+    if(!this.info)throw new Error('missing');
+    const p=await post({...action,matchId:this.info.matchId,key:this.info.key},this.authToken);
+    this.accept(p);
+    if(p.state?.game?.winner)forgetMatch();
+    return p;
   }
-  async send(c){
-    if(!this.bc){this.accept(await post({...this.info,...c}));return}
-    if(this.host){command(this.host.room,'B',c);this.publish();return}
-    if(c.type==='ready'){save('sealed',c);this.flush();return}
-    this.bc.postMessage({from:this.info.key,action:c});
+
+  close(){
+    this.closed=true;
+    this.ticket=null;
   }
-  close(){this.closed=true;clearInterval(this.interval);this.bc?.close()}
 }
-export const sealed=()=>read('sealed');

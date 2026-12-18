@@ -19,7 +19,7 @@ export var CHARACTER_NFT = "0x36F510a3E679f5dead6e9DEa69510A0d50528809";
 export var STATUE_CONTRACT = "0xd4bfD5CCF5019A72E5289820bB641E2defbE4cFB";
 export var COLLECTION_NAME = "Ashlamp Character";
 export var COLLECTION_SYMBOL = "ASHLC";
-export var CACHE_BUST = "20261217a";
+export var CACHE_BUST = "20261212a";
 
 /** Class ids follow CharacterClasses.sol / the game party display order. */
 export var CLASS_KEYS = ["sword", "archer", "armor", "cavalier", "thief", "fighter"];

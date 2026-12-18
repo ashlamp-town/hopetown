@@ -1,5 +1,5 @@
-import {manhattan,getUnitAt,getAttackableTargetsFrom,tileKey} from '../engine/grid.js?v=20261217a';
-import {maps} from '../data/pvpMaps.js?v=20261217a';
+import {manhattan,getUnitAt,getAttackableTargetsFrom,tileKey} from '../engine/grid.js?v=20261218a';
+import {maps} from '../data/pvpMaps.js?v=20261218a';
 export const MIN=3,MAX=10,CHARGES=3;
 export const gap=(p,q)=>manhattan(p.x,p.y,q.x,q.y);
 export function newCarts(cfg){
@@ -25,7 +25,7 @@ export function forShot(g,u,pos,v){
   if(!v||u.side===v.side||v.hp<=0)return;
   const c=support(g,u,pos);
   if(!c||!inZone(c,v))return;
-  if(gap(pos,v)===2&&u.weapon.uses>0)return;
+  if(gap(pos,v)===2&&(u.weapon?.uses||0)>0)return;
   return c;
 }
 export function targets(g,u,pos){
