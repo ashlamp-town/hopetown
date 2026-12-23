@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>弹金酒馆 · 希望镇</title>
+<base href="../../">
+<!-- Hope Town main game copy: served at <basePath>/coinbound/js/tavern/ -->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="js/tavern/style.css">
+<script>try{var tl=new URLSearchParams(location.search).get("townLang");if(tl&&localStorage.getItem("tavern2.lang")===null)localStorage.setItem("tavern2.lang",tl==="en"?"1":"0")}catch(e){}</script>
+</head>
+<body>
+<div id="room">
+ <section class="intro">
+  <header><small class="rule" id="brand">希望镇</small><h1 id="title">弹金酒馆</h1><div id="sub">COINBOUND TAVERN</div></header>
+  <div id="roster"><div class="lineup" id="lineup" role="group"></div>
+    <div id="ability"></div></div>
+  <div class="guide" aria-live="polite">
+   <div id="tip">点向红币，弹出剑士</div><div id="note">按住瞄准，松手发射</div>
+  </div>
+ </section>
+ <section class="board">
+  <canvas id="table" width="1080" height="1350" aria-label="弹金酒馆"></canvas>
+  <div id="toast" hidden role="status"></div><div id="loading">正在铺桌 …</div>
+ </section>
+ <aside>
+  <nav>
+   <a id="forgeLink" href="#" aria-label="返回铁匠铺" title="返回铁匠铺"><svg viewBox="0 0 24 24"><path d="m4 3 10 1 7 6-4 4-6-5-5 1Z M10 10l-7 9 3 2 7-10"/></svg><span>铁匠铺</span></a>
+   <button id="audio"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
+   <button id="lang">EN</button>
+   <button id="help">?</button>
+   <button id="pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16M16 4v16"/></svg></button>
+  </nav>
+  <div class="ledger">
+   <div class="chapter"><small id="stage" class="rule"></small><h2 id="name"></h2><div id="steps"></div></div>
+   <section class="vitals">
+    <div class="money"><span class="moneyicon"></span><b id="gold">0</b></div>
+    <div class="life"><div><span id="guard"></span><strong id="hp">8 / 8</strong></div><div id="bars"></div></div>
+   </section>
+   <div class="stats">
+    <div><span id="foesLabel"></span><b id="left"></b></div>
+    <div><span id="streakLabel"></span><b id="best"></b></div>
+    <div><span id="crateLabel"></span><b id="cargo"></b></div>
+   </div>
+   <div id="bag"></div>
+   <div id="mission"></div>
+  </div>
+  <div id="badgePanel"><b id="saveNotice" role="status"></b><span id="badgeRule"></span></div>
+  <div class="links">
+   <button id="workshop"><svg viewBox="0 0 24 24"><path d="M5 2h14v4H5zM12 6v8M8 22l1-8h6l1 8M3 9l4 4m14-4-4 4M5 22h14"/></svg><span></span></button>
+   <div><button id="challenge"></button><button id="orders"></button></div>
+  </div>
+ </aside>
+</div>
+<div id="veil" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="headline" id="sheet"></section></div>
+<script type="module" src="js/tavern/main.js"></script>
+</body></html>
+

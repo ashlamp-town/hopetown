@@ -199,6 +199,7 @@ export function isNftDowned(nft) {
 export function nftDeployBlock(nft, mapDef) {
   if (!nft) return 'missing';
   if (isNftDowned(nft)) return 'downed';
+  if (nft.hungry === true) return 'hungry';
   if (mapDef && mapDef.requiresPromoted && !nft.promoted) return 'unpromoted';
   return null;
 }

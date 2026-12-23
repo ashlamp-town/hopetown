@@ -283,7 +283,7 @@ function renderNftCard(nft, mapDef, squad) {
   const equipped = nftEquippedEntry(nft);
   const blockTag = block === 'downed'
     ? `<span class="nft-block-tag downed">${t('nftDowned')}</span>`
-    : (block === 'unpromoted' ? `<span class="nft-block-tag unpromoted">${t('nftNotPromoted')}</span>` : '');
+    : (block === 'unpromoted' ? `<span class="nft-block-tag unpromoted">${t('nftNotPromoted')}</span>` : (block === 'hungry' ? `<span class="nft-block-tag hungry">${t('nftHungry')}</span>` : ''));
   const promoTag = nft.promoted ? `<span class="nft-promo-tag">✦ ${t('promotedBadge')}</span>` : '';
   const lv = nft.level != null ? `${t('lvShort')}.${nft.level}` : '';
   const hpText = nft.maxHp != null ? `HP ${nft.hp != null ? Math.max(0, nft.hp) : nft.maxHp}/${nft.maxHp}` : '';
@@ -428,6 +428,10 @@ function renderTownHub() {
           showToast(t('nftUnpromotedToast'));
           return;
         }
+        if (block === 'hungry') {
+          showToast(t('nftHungryToast'));
+          return;
+        }
         if (cur.length < 6) appState.selectedSquads[mapId] = [...cur, tokenId];
       }
       renderTownHub();
@@ -503,6 +507,15 @@ function startBattle(mapId) {
 
   if (!chosenSquad.length) {
     showToast(t('nftNeedSelect'));
+    return;
+  }
+
+  const hungryChosen = chosenSquad.filter(tokenId => {
+    const nft = nftByTokenId(tokenId);
+    return nft && nft.hungry === true;
+  });
+  if (hungryChosen.length) {
+    showToast(t('nftHungryToast'));
     return;
   }
 

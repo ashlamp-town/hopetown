@@ -111,7 +111,7 @@ export function rosterFromGameSave(save) {
     const classKey = classKeyOfUnit(unit);
     if (!classKey) return;
     seen.add(key);
-    out.push({ tokenId: key, classKey, staked: true, ...nftOwnData(unit) });
+    out.push({ tokenId: key, classKey, staked: true, hungry: unit.hungry === true, ...nftOwnData(unit) });
   });
   return out;
 }
@@ -125,7 +125,7 @@ export function rosterFromMessage(data) {
     const classKey = classKeyOfUnit(unit);
     if (!tokenId || !classKey || seen.has(tokenId)) return;
     seen.add(tokenId);
-    out.push({ tokenId, classKey, staked: true, ...nftOwnData(unit) });
+    out.push({ tokenId, classKey, staked: true, hungry: unit.hungry === true, ...nftOwnData(unit) });
   });
   return out;
 }

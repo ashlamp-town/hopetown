@@ -272,7 +272,7 @@ async function startMatchmaking(){
   }catch(e){
     if(conn.closed)return;
     goLobby();
-    flash(errors()[e.message]||errors().network);
+    flash(e.message==='hungry'?L('队伍里有角色饿了，不能参加排位。请先回饭堂吃饭。','A character in your team is hungry and cannot join ranked. Feed it at the Canteen first.'):(errors()[e.message]||errors().network));
   }
 }
 

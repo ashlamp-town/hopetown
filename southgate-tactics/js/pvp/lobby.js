@@ -23,7 +23,8 @@ function defaultWeaponKey(nft,preferred){
 }
 
 export function healthyNfts(nftParty){
-  return (nftParty||[]).filter(n=>n&&!isNftDowned(n));
+  // Hungry characters cannot fight (server also rejects them).
+  return (nftParty||[]).filter(n=>n&&!isNftDowned(n)&&n.hungry!==true);
 }
 
 export function autoPickTen(nftParty,weaponChoices={}){

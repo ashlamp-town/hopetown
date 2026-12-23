@@ -1889,3 +1889,8 @@ html, body {
  .battle-overlay .bs-plate-top{gap:2px}
  .battle-overlay .battle-stage-frame{width:min(96vw, max(253px,calc(174dvh - 151px)))}
 }
+
+.nft-block-tag.hungry {
+  background: #8a3b1f;
+  color: #ffe2b0;
+}
