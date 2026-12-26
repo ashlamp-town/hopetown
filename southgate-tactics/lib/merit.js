@@ -1,4 +1,4 @@
-// Keep whole sixths until display. Victory awards are local practice data only.
+// Keep whole sixths until display. Formal play stores balances on the authority server.
 const awards = [6,9,12,15,18,24,30,39,48];
 export function victorySixths(stage,count){
   if(!Number.isInteger(count)||count<1||count>6||!Number.isInteger(stage))return 0;

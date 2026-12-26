@@ -1497,7 +1497,9 @@ function triggerBattleEnd(isVictory) {
   hideDialogue();
 
   if (isVictory && appState.mapDef) {
-    if(practice&&window.parent!==window)window.parent.postMessage({type:'local-south-win'},location.origin);
+    if(window.parent!==window){
+      window.parent.postMessage({type: practice ? 'local-south-win' : 'hopetown-south-win'},location.origin);
+    }
     appState.clearedMaps.add(appState.mapDef.id);
     sound.playSfx('levelUp', 0.65);
   } else {
@@ -1508,7 +1510,7 @@ function triggerBattleEnd(isVictory) {
   document.getElementById('res-crest').textContent = isVictory ? '☀' : '❖';
   document.getElementById('res-title').textContent = isVictory ? t('victoryTitle') : t('defeatTitle');
   document.getElementById('res-sub').textContent = isVictory ? t('victorySub') : t('defeatSub');
-  if(isVictory&&practice)document.getElementById('res-sub').textContent+=' +'+appState.award;
+  if(isVictory&&appState.award)document.getElementById('res-sub').textContent+=' +'+appState.award;
   document.getElementById('res-metrics').innerHTML = `
     <div class="res-metric-box"><span>${t('turnsUsed')}</span><strong>${appState.turn}</strong></div>
     <div class="res-metric-box"><span>${t('foesDefeated')}</span><strong>${appState.foesDefeated}</strong></div>
