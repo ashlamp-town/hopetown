@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>希望镇 · 招式演练</title>
+<link rel="icon" href="../assets/units/mug-sword.webp">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#252938 0%,#101621 58%,#090d13);color:#eee3c6;min-height:100svh;display:grid;place-items:center;font:15px/1.45 "Microsoft YaHei",system-ui,sans-serif}main{width:min(96vw,960px,141svh);padding:13px 0 19px}header,.strip,nav,.rack,footer{display:flex;align-items:center;gap:9px}header{margin-bottom:12px}h1{font:700 clamp(19px,2.4vw,26px) Georgia,serif;letter-spacing:.12em;line-height:1.1;margin:0 0 0 7px;color:#ffdfa1}h1:before{content:"◆";color:#cb9646;font-size:.7em;margin-right:10px}a{color:#dec697;text-decoration:none;font-size:14px}header a{margin-left:auto}button{font:inherit;font-weight:600;color:#e8dfce;padding:8px 14px;cursor:pointer;background:linear-gradient(#303744,#1b2230);border:1px solid #51586a;border-radius:3px;box-shadow:inset 0 1px #ffffff10}button:hover,button:focus-visible{color:white;border-color:#ffda8b}button[aria-pressed=true]{background:linear-gradient(155deg,#68472a,#463021);color:#ffe0a2;border-color:#f5c46d;box-shadow:inset 0 0 0 2px #271916}header button{padding:4px 10px;font-size:13px}#screen{border:1px solid #bc965c;outline:3px solid #302920;position:relative;background:#151c24;isolation:isolate;box-shadow:0 13px 40px #05060b77}canvas{display:block;width:100%;image-rendering:pixelated;cursor:pointer}nav{margin:14px 0 12px;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:0 3px;height:56px;overflow:hidden}nav img{width:51px;height:52px;object-fit:contain;object-position:center bottom;image-rendering:pixelated}nav span{white-space:nowrap}.strip,.rack{gap:6px}.rack{margin-left:auto}#play{background:linear-gradient(#ffdb8b,#da973a);border:1px solid #ffdb90;box-shadow:inset 0 0 0 2px #6b4525;color:#332014;min-width:100px}#play:hover{filter:brightness(1.12)}footer{margin-top:12px;font-size:13px;color:#a7adba}#tech{color:#ebc47c;letter-spacing:.09em}#hint{margin-left:auto}
+@media(max-width:830px){nav button{height:auto;flex-direction:column;gap:0;font-size:12px;padding:2px 0}nav img{width:40px;height:39px}button{font-size:13px;padding:8px 10px}.strip{flex-wrap:wrap;justify-content:center}.rack{margin:0 auto}footer{font-size:12px}nav{gap:3px}header{gap:5px}h1{margin:0}main{width:96vw}#hint{display:none}nav span{font-size:11px}}
+@media(max-height:540px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 132px;column-gap:12px}header,footer{grid-column:1/3}nav{grid-column:2;grid-row:2;grid-template-columns:1fr 1fr;margin:0;align-self:center}nav button{flex-direction:column;height:auto;font-size:11px}nav img{width:33px;height:33px}#screen{align-self:center}.strip{grid-column:1/3;margin-top:8px}main{max-width:calc(156svh + 56px)}footer{display:none}header{margin-bottom:7px}button{font-size:12px;padding:6px 9px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="title"></h1><a href="../?play=local" id="exit"></a><button id="music"></button><button id="lang"></button></header>
+<section id="screen"><canvas width="832" height="468"></canvas></section>
+<nav id="units"></nav>
+<div class="strip"><div id="moves" class="strip"></div><div class="rack"><button id="slow">½×</button><button id="play"></button></div></div>
+<footer><strong id="tech"></strong><span id="hint"></span></footer>
+</main>
+<script type="module">
+import {BattleScenePlayer} from './js/render/battleScene.js?v=flow1';
+import {sound} from './js/engine/audio.js?v=20261223s';
+import {setLang} from './js/i18n.js?v=20261223s';
+const $=id=>document.getElementById(id),query=new URLSearchParams(location.search);
+const en=query.get('lang')==='en',L=(zh,eng)=>en?eng:zh;
+setLang(en?'en':'zh');document.documentElement.lang=en?'en':'zh';
+const cast=[
+ ['sword','剑士','Swordsman','一线金','Golden Edge',0],
+ ['thief','盗贼','Thief','影返','Shadow Step',3],
+ ['fighter','战士','Fighter','断梁','Earthsplitter',2],
+ ['armor','重甲兵','Guard','叩城','Gatebreaker',0],
+ ['cavalier','骑士','Knight','金翎突阵','Golden Charge',1],
+ ['archer','弓箭手','Archer','逐星矢','Starfall',3]
+];
+const actions=['normal','crit','block','miss','counter'];
+const board=new BattleScenePlayer($('screen'),document.querySelector('canvas'),{persistent:true});
+let index=Math.max(0,cast.findIndex(a=>a[0]===query.get('unit'))),move=actions.includes(query.get('move'))?query.get('move'):'crit',serial=0;
+document.title=$('title').textContent=L('希望镇 · 招式演练','Hope Town · Drills');
+$('exit').textContent=L('返回小镇','Town');
+$('hint').textContent=L('按空格重播，点画面跳过。演练不消耗体力和武器。','Space to replay. Tap the scene to skip. No cost or wear.');
+$('lang').textContent=L('EN','中文');
+$('lang').onclick=()=>{query.set('lang',L('en','zh'));query.set('unit',cast[index][0]);query.set('move',move);location.search=query};
+function labelSound(){$('music').textContent=sound.muted?L('静音','Muted'):L('音效开','Sound on')}
+$('music').onclick=()=>{sound.unlock();sound.toggleMute();if(sound.muted)board.mix.stop();labelSound()};labelSound();
+function button(parent,id,label,act,img){
+ const el=document.createElement('button');el.id=id;
+ if(img){const pic=new Image();pic.src='../assets/units/mug-'+id+'.webp';pic.alt='';el.append(pic)}
+ const span=document.createElement('span');span.textContent=label;el.append(span);
+ el.onclick=act;$(parent).append(el);
+}
+cast.forEach(([key,zh,eng],i)=>button('units',key,L(zh,eng),()=>{index=i;start()},true));
+actions.forEach((key,i)=>button('moves',key,L(['普攻','必杀','格挡','闪避','交锋'][i],['Attack','Critical','Block','Evade','Exchange'][i]),()=>{move=key;start()}));
+$('slow').setAttribute('aria-pressed','false');
+$('slow').onclick=()=>{board.options.speed=board.options.speed===1?.5:1;$('slow').setAttribute('aria-pressed',board.options.speed===.5);if(!board.running)start()};
+function data(){
+ const [key,zh,eng,name,english,landscape]=cast[index];
+ for(const el of $('units').children)el.setAttribute('aria-pressed',key===el.id);
+ for(const el of $('moves').children)el.setAttribute('aria-pressed',move===el.id);
+ $('tech').textContent=L(zh,eng)+'  /  '+L(name,english);
+ const unit=(cls,faction)=>({classId:cls,faction,hp:48,maxHp:48});
+ const attacker=unit(key,'player'),defender=unit(key==='armor'?'fighter':'armor','enemy');
+ const events=[{side:'attacker',crit:move==='crit',hit:move!=='miss',noDamage:move==='block',targetHpBefore:48,actualDamage:move==='crit'?37:['miss','block'].includes(move)?0:12}];
+ if(move==='counter')events.push({side:'defender',hit:true,actualDamage:9,targetHpBefore:48},{side:'attacker',hit:true,isFollowUp:true,crit:true,actualDamage:36,targetHpBefore:36,targetDefeated:true});
+ return {attacker,defender,landscape,result:{forecast:{attacker:{},defender:{}},events}};
+}
+function ready(){$('play').textContent=L('▶  播放','▶  Play')}
+let pending=Promise.resolve();
+function start(){
+ sound.unlock();board.skip();board.mix.stop();
+ const n=++serial,scene=data();
+ $('play').textContent=L('↻  重播','↻  Replay');
+ pending=pending.then(async()=>{if(n===serial)await board.play(scene)}).catch(e=>{console.error(e);$('hint').textContent=L('演练中断，请刷新后重试','Refresh to retry')}).finally(()=>{if(n===serial)ready()});
+}
+$('play').onclick=start;
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();start()}});
+ready();board.still(data(),()=>serial===0);
+</script>
+</body>
+</html>

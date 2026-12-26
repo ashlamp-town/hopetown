@@ -6,7 +6,7 @@ import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} f
 import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=arena6';
 import {fullPlayback,savePlayback} from '../render/playback.js?v=20261223s';
 import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261223s';
-import * as board from './board.js?v=arena6';
+import * as board from './board.js?v=flow1';
 
 const LINEUP_CACHE_KEY='ht-ranked-10v10-lineup-v1';
 

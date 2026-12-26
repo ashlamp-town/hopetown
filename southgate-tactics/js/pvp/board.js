@@ -6,7 +6,7 @@ import {getMoveCost} from '../data/terrains.js?v=20261223s';
 import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261223s';
 import {MapRenderer} from '../render/mapRenderer.js?v=20261223s';
 import {arenaLandscape} from '../render/playback.js?v=20261223s';
-import {BattleScenePlayer} from '../render/battleScene.js?v=20261223s';
+import {BattleScenePlayer} from '../render/battleScene.js?v=flow1';
 import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261223s';
 import {sound} from '../engine/audio.js?v=20261223s';
 import {maps} from '../data/pvpMaps.js?v=20261223s';
@@ -296,9 +296,10 @@ export async function advance(next){
       if(!quick)await cut.play(scene);
       else for(const hit of scene.result.events){
         const v=next.units.find(v=>v.id===hit.targetId);
-        renderer.spawnFloatText(v.x,v.y,hit.hit?(hit.crit?'★':'')+'−'+hit.actualDamage:L('闪避','Miss'),hit.crit?'#ffe166':'#fff');
-        if(hit.hit)sound.playHitForWeapon(hit.weaponType,hit.crit,hit.noDamage);
-        else sound.playSfx('miss');
+        const actor=next.units.find(u=>u.id===hit.actorId);
+        const show=()=>renderer.spawnFloatText(v.x,v.y,hit.hit?(hit.crit?'★':'')+'−'+hit.actualDamage:L('闪避','Miss'),hit.crit?'#ffe166':'#fff');
+        if(delta.length===1&&!document.hidden)await cut.quick(renderer,actor,v,hit,show);
+        else show();
       }
     }
     renderer.unitAnimOverrides.clear();

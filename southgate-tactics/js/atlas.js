@@ -1,5 +1,5 @@
 import { SOUTH_GATE_MAPS as maps, SOUTH_GATE_TIERS as tiers } from './data/maps.js?v=light1';
-import { getLang, pickText } from './i18n.js?v=light1';
+import { getLang, pickText } from './i18n.js?v=20261223s';
 
 // Markers use coordinates on the 1536 x 1024 painting. Keep clear of the buildings.
 const marks=[[291,274],[775,274],[1264,274],[1237,521],[765,521],[278,521],[274,938],[766,918],[1250,939]];

@@ -38,7 +38,7 @@ import {
 } from './nft-loadout.js?v=light1';
 import { createSouthHero, createSouthEnemy, seededEnemySpec, equipSouthWeapon, promotionName, promotionLabel, forecastCrit } from './south-combat.js?v=light1';
 import {heal, recovery, supportOrder, deployedIds} from './engine/cleric.js?v=light1';
-import { makeAtlas } from './atlas.js?v=pixel9';
+import { makeAtlas } from './atlas.js?v=flow1';
 import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=light1';
 import {
   computeEnemyDangerZone,
@@ -56,7 +56,7 @@ import { decideEnemyAction } from './engine/ai.js?v=light1';
 import { sound } from './engine/audio.js?v=20261223s';
 import { MapRenderer } from './render/mapRenderer.js?v=light1';
 import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261223s';
-import { BattleScenePlayer } from './render/battleScene.js?v=light1';
+import { BattleScenePlayer } from './render/battleScene.js?v=flow1';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -1398,25 +1398,15 @@ async function playFastMapCombat(attacker, defender, result) {
   for (const ev of result.events) {
     const actor = ev.side === 'attacker' ? attacker : defender;
     const target = ev.side === 'attacker' ? defender : attacker;
-    const dx = Math.sign(target.x - actor.x) * 18;
-    const dy = Math.sign(target.y - actor.y) * 18;
-
-    sound.playSwingForWeapon(ev.weaponType);
-    renderer.unitAnimOverrides.set(actor.id, { x: actor.x, y: actor.y, offsetX: dx, offsetY: dy });
-    await sleep(110);
-
-    if (!ev.hit) {
-      sound.playSfx('miss', 0.5);
-      renderer.spawnFloatText(target.x, target.y, t('missText'), '#9ad0ff');
-    } else {
-      sound.playHitForWeapon(ev.weaponType, ev.crit, ev.noDamage);
-      const label = ev.crit ? `${t('critText')} -${ev.damage}` : (ev.noDamage ? t('noDmgText') : `-${ev.damage}`);
-      renderer.spawnFloatText(target.x, target.y, label, ev.crit ? '#ffe047' : '#ff7b82');
-      target.hp = ev.targetHpAfter;
-    }
-
-    renderer.unitAnimOverrides.delete(actor.id);
-    await sleep(240);
+    await battlePlayer.quick(renderer,actor,target,ev,()=>{
+      if (!ev.hit) {
+        renderer.spawnFloatText(target.x, target.y, t('missText'), '#9ad0ff');
+      } else {
+        const label = ev.crit ? t('critText')+' -'+ev.damage : ev.noDamage ? t('noDmgText') : '-'+ev.damage;
+        renderer.spawnFloatText(target.x, target.y, label, ev.crit ? '#ffe047' : '#ff7b82');
+        target.hp = ev.targetHpAfter;
+      }
+    });
     if (ev.targetDefeated) {
       sound.playSfx('koFall', 0.55);
       await sleep(160);
