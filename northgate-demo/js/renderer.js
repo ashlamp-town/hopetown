@@ -412,7 +412,7 @@ window.PTD = window.PTD || {};
   function motionCell(id, clip, frame) {
     const frames = motionClips[id]?.[clip];
     if (!frames) return null;
-    const image = PTD.Assets.getImage('assets/motion/' + id + '.webp');
+    const image = PTD.Assets.getImage('../assets/motion/' + id + '.webp');
     if (!image.complete || !image.naturalWidth) return null;
     const n = frames[Math.min(frames.length - 1, Math.max(0, Math.floor(frame)))];
     return {image, x: (n % 16) * 240, y: Math.floor(n / 16) * 168, w: 240, h: 168};
@@ -423,7 +423,7 @@ window.PTD = window.PTD || {};
       if (p.landSquashTimer > 0) return motionCell(id,'land',(1 - p.landSquashTimer / 0.12) * 7);
     }
     if (p.state === 'run' && p.onGround && id==='sword') {
-      const image=PTD.Assets.getImage('assets/fields/sword-run.webp');
+      const image=PTD.Assets.getImage('../assets/fields/sword-run.webp');
       if(image.naturalWidth)return {image,x:240*(Math.floor(p.runPhase||0)%6),y:0,w:240,h:168};
     }
     if (p.state === 'walk' && p.onGround) return motionCell(id, 'walk', (p.walkPhase !== undefined ? p.walkPhase : time * 24) % 16);
@@ -609,7 +609,7 @@ window.PTD = window.PTD || {};
   function renderHero(ctx, player, heroDef, timeSec, overrideAlpha, overrideTint, platforms) {
     const baked = heroMotion(heroDef.id, player, timeSec);
     const pose = baked ? null : getHeroAtlasPose(heroDef.id, player, timeSec);
-    const atlas = baked ? baked.image : PTD.Assets.getImage('assets/v6/atlases/' + pose.key + '.png');
+    const atlas = baked ? baked.image : PTD.Assets.getImage('../assets/v6/atlases/' + pose.key + '.png');
     if (!atlas || !atlas.complete || !atlas.naturalWidth) return;
     const fr = baked || PTD.Assets.V6_FRAMES[pose.key][pose.idx];
     const scale = 190 / (baked ? 143 : PTD.Assets.V6_FRAMES[heroDef.id][0].h);
@@ -746,8 +746,8 @@ window.PTD = window.PTD || {};
   function getEnemyActionSheetCell(e, timeSec) {
     const spriteId = (e.spec && e.spec.spriteId) || e.enemyType;
     const sheet =
-      PTD.Assets.getOptionalImage(`assets/motion/${spriteId}.png`) ||
-      PTD.Assets.getOptionalImage(`assets/motion/${spriteId}.webp`);
+      PTD.Assets.getOptionalImage(`../assets/motion/${spriteId}.png`) ||
+      PTD.Assets.getOptionalImage(`../assets/motion/${spriteId}.webp`);
     if (!sheet) return null;
 
     const isHorizontalStrip = sheet.naturalWidth > sheet.naturalHeight * 4;
@@ -803,7 +803,7 @@ window.PTD = window.PTD || {};
   function renderEnemyGhost(ctx, ghost, alpha) {
     if (!ghost || alpha <= 0.02 || !ghost.spec) return;
     const sp = ghost.spec;
-    const sheet = PTD.Assets.getOptionalImage(`assets/motion/${sp.spriteId}.png`);
+    const sheet = PTD.Assets.getOptionalImage(`../assets/motion/${sp.spriteId}.png`);
     const img = sheet || PTD.Assets.getImage(PTD.Field.spriteUrl(sp.spriteId));
     if (!img || !img.complete || !img.naturalWidth) return;
 
@@ -1305,7 +1305,7 @@ window.PTD = window.PTD || {};
     ctx.globalAlpha = 1;
 
     const useLeoUnified = !cutin.portraitPath && cutin.portraitId === "sword";
-    const pUrl = cutin.portraitPath || (useLeoUnified ? "assets/units/portraits/leo.png" : `assets/v6/portraits/${cutin.portraitId}.png`);
+    const pUrl = cutin.portraitPath || (useLeoUnified ? "../assets/units/portraits/leo.png" : `../assets/v6/portraits/${cutin.portraitId}.png`);
     const isSq = cutin.isSquarePortrait || useLeoUnified;
     const pImg = PTD.Assets.getImage(pUrl);
     if (pImg && pImg.complete && pImg.naturalWidth > 0) {

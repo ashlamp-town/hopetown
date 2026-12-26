@@ -97,36 +97,32 @@ window.PTD = window.PTD || {};
   // Prologue-critical visuals that must be decoded before the player enters combat.
   // Prefer these over later-campaign maps so a slow link does not stall on unused assets.
   const PROLOGUE_CRITICAL_URLS = [
-    "assets/fields/prologue-r1-vault.webp",
-    "assets/fields/prologue-r2-corridor.webp",
-    "assets/fields/prologue-r3-courtyard.webp",
-    "assets/motion/sword.webp",
-    "assets/v6/atlases/sword.png",
-    "assets/fields/sword-run.webp",
-    "assets/units/portraits/leo.png",
-    "assets/units/portraits/assassin-boss.png",
-    "assets/motion/assassin-bow.png",
-    "assets/motion/assassin-blade.png",
-    "assets/motion/assassin-boss.png",
-    "assets/units/enemies/stand-assassin-blade-r.png",
-    "assets/units/enemies/stand-assassin-bow-r.png",
-    "assets/units/enemies/stand-assassin-boss-r.png",
-    "assets/props/prop-gothic-balcony.png",
-    "assets/props/prop-fg-foliage.png",
-    "assets/props/prop-fort-rampart.png",
-    "assets/ui/title-bg.webp",
-    "assets/ui/login-bg.webp",
-    "assets/vfx/hit-burst.png"
+    "../assets/fields/prologue-r1-vault.webp",
+    "../assets/fields/prologue-r2-corridor.webp",
+    "../assets/fields/prologue-r3-courtyard.webp",
+    "../assets/motion/sword.webp",
+    "../assets/v6/atlases/sword.png",
+    "../assets/fields/sword-run.webp",
+    "../assets/units/portraits/leo.png",
+    "../assets/units/portraits/assassin-boss.png",
+    "../assets/motion/assassin-bow.png",
+    "../assets/motion/assassin-blade.png",
+    "../assets/motion/assassin-boss.png",
+    "../assets/units/enemies/stand-assassin-blade-r.png",
+    "../assets/units/enemies/stand-assassin-bow-r.png",
+    "../assets/units/enemies/stand-assassin-boss-r.png",
+    "../assets/props/prop-gothic-balcony.png",
+    "../assets/props/prop-fg-foliage.png",
+    "../assets/props/prop-fort-rampart.png",
+    "../assets/ui/title-bg.webp",
+    "../assets/ui/login-bg.webp",
+    "../assets/vfx/hit-burst.png"
   ];
 
-  // Known-optional / often-missing slots — never block the gate on these.
-  const PROLOGUE_OPTIONAL_URLS = [
-    "assets/motion/assassin-blade.webp",
-    "assets/motion/assassin-bow.webp",
-    "assets/vfx/shockwave.png",
-    "assets/vfx/slash-gold.png",
-    "assets/vfx/slash-enemy.png"
-  ];
+  // Critical PNGs and optional motion layers share a cache.
+  // Missing art uses the existing stand/particle fallbacks without a network miss.
+  const sheets = new Set(['assassin-blade','assassin-bow','assassin-boss',
+    'bandit-axe','bandit-bow','bandit-cav','bandit-sword'].map(id => '../assets/motion/' + id + '.png'));
 
   const cache = new Map();
   let prologueReady = false;
@@ -153,6 +149,8 @@ window.PTD = window.PTD || {};
   // Optional extra Codex-generated sprite slots (silently ignored if 404, auto-activated once added!)
   const optionalStatus = new Map();
   function getOptionalImage(url) {
+    if (url.startsWith('../assets/vfx/') && !url.endsWith('/hit-burst.png')) return null;
+    if (url.startsWith('../assets/motion/') && !sheets.has(url) && !/^\.\.\/assets\/motion\/(ashgate|axefiend|fighter|goblin|stonegate|sword|thief)\.webp$/.test(url)) return null;
     const st = optionalStatus.get(url);
     if (st === "missing") return null;
     let img = cache.get(url);
@@ -164,7 +162,7 @@ window.PTD = window.PTD || {};
       img.src = url;
       cache.set(url, img);
     }
-    return optionalStatus.get(url) === "ok" && img.naturalWidth > 0 ? img : null;
+    return img.complete && img.naturalWidth > 0 ? img : null;
   }
 
   function decodeImage(img) {
@@ -220,38 +218,6 @@ window.PTD = window.PTD || {};
     });
   }
 
-  function loadOptionalImage(url) {
-    return new Promise(function (resolve) {
-      var img = getOptionalImage(url);
-      if (optionalStatus.get(url) === "missing") {
-        resolve(false);
-        return;
-      }
-      if (img && img.naturalWidth > 0) {
-        resolve(true);
-        return;
-      }
-      // getOptionalImage already kicked the request; wait briefly then settle.
-      var settled = false;
-      function finish(ok) {
-        if (settled) return;
-        settled = true;
-        resolve(ok);
-      }
-      var cached = cache.get(url);
-      if (!cached) {
-        finish(false);
-        return;
-      }
-      if (cached.complete) {
-        finish(cached.naturalWidth > 0);
-        return;
-      }
-      cached.addEventListener("load", function () { finish(true); }, { once: true });
-      cached.addEventListener("error", function () { finish(false); }, { once: true });
-      setTimeout(function () { finish(optionalStatus.get(url) === "ok"); }, 8000);
-    });
-  }
 
   function preloadPrologueCritical(onProgress) {
     if (prologueReady) {
@@ -280,7 +246,6 @@ window.PTD = window.PTD || {};
       if (allOk) {
         prologueReady = true;
         // Optional assets fire-and-forget; never gate on them.
-        PROLOGUE_OPTIONAL_URLS.forEach(function (url) { loadOptionalImage(url); });
         return true;
       }
       // Keep trying as a group rather than unlocking a black scene.
@@ -299,7 +264,10 @@ window.PTD = window.PTD || {};
     return prologueReady;
   }
 
+  let campaignStarted = false;
   function preloadRest() {
+    if (campaignStarted) return;
+    campaignStarted = true;
     const urls = [];
     STAGES.forEach((st) => {
       urls.push(st.bg);
@@ -316,7 +284,7 @@ window.PTD = window.PTD || {};
       .filter((u) => u && !criticalSet.has(u))
       .forEach(getImage);
     ["bandit-axe", "bandit-sword", "bandit-bow", "bandit-cav"].forEach((id) => {
-      getOptionalImage(`assets/motion/${id}.png`);
+      getOptionalImage(`../assets/motion/${id}.png`);
     });
   }
 

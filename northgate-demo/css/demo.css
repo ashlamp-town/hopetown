@@ -74,7 +74,7 @@ html, body {
 .title-screen {
   background:
     linear-gradient(180deg, rgba(10, 9, 18, 0.72) 0%, rgba(12, 10, 20, 0.56) 45%, rgba(8, 7, 14, 0.92) 100%),
-    url("../assets/ui/login-bg.webp") center bottom / cover no-repeat;
+    url("../../assets/ui/login-bg.webp") center bottom / cover no-repeat;
   justify-content: space-between;
 }
 
@@ -715,7 +715,7 @@ html, body {
 .town-screen {
   background:
     linear-gradient(180deg, rgba(11, 10, 19, 0.88) 0%, rgba(13, 12, 22, 0.94) 100%),
-    url("../assets/ui/title-bg.webp") center / cover no-repeat;
+    url("../../assets/ui/title-bg.webp") center / cover no-repeat;
   justify-content: flex-start;
   align-items: stretch;
   padding: 14px 18px;

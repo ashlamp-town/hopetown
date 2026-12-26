@@ -1,6 +1,6 @@
 import {Table,rooms,gear,heroes,bossTips,CAP,DT,W,H,day} from './model.js';
 import {BadgeRun,finishes} from './badge.js';
-import {Painter,preload} from './art.js';
+import {Painter,preload} from './art.js?v=20261223s';
 import {TavernAudio} from './sound.js';
 import {Highlight,clip,supported} from './highlight.js';
 import {puzzleTable,openEditor,encodePuzzle,decodePuzzle} from './puzzle.js';
@@ -21,10 +21,7 @@ let target=Math.max(0,Math.min(999999,parseInt(q.get('target'),10)||0));
 const ids=Object.keys(heroes),icons={};
 let hero=ids.find(k=>k===q.get('hero'))||ids.find(k=>k===get('hero'))||'sword';
 let terminalAge=0;
-// Capture the same local identity for the loadout and for this run's receipt.
 const EMBEDDED=(()=>{try{return window.parent&&window.parent!==window}catch{return true}})();
-const player=(()=>{try{return sessionStorage.getItem('hope.forge.player')||'p1'}catch{return 'p1'}})();
-const headers={'X-Player':player};
 // Main-game copy: badge runs need /v1/tavern/run, which the main server does not host yet.
 // Always play free practice here; a ?run= link never contacts the badge service.
 const run=null;
@@ -51,41 +48,8 @@ function homeLink(ended=false){
  return '<a id="runHome" '+(['consumed','saved'].includes(run.status)?'':'hidden')+' href="/#bag">'+
   (ended?tr('查看徽章背包  ›','View badges  ›'):tr('保留本局，返回背包  ›','Leave and resume later  ›'))+'</a>';
 }
-const receipts=new WeakMap();
+// Free practice is self-contained, including when opened outside the town frame.
 let equipped={};
-async function loadCoins(){
- // Main-game copy: no forge service (/api/state) here; practice needs no coins.
- if(EMBEDDED)return {};
- try{
-  const response=await fetch('/api/state',{headers,cache:'no-store',signal:AbortSignal.timeout(4500)});
-  if(!response.ok)return {};
-  const state=await response.json();
-  return Object.fromEntries(ids.flatMap(id=>{
-   const token=state.equipped?.[id];
-   return token?.hero===id&&Number.isSafeInteger(token.id)?[[id,token]]:[];
-  }));
- }catch{return {}}
-}
-function chronicle(table){
- if(run)return;
- const coinId=equipped[table.hero]?.id;
- if(table.puzzle||!Number.isSafeInteger(coinId)||!['won','lost','retired'].includes(table.phase))return;
- let request=receipts.get(table);
- if(!request){
-  // A replay or a language change can reopen a result. Only one request per run.
-  const payload={type:'record',key:crypto.randomUUID(),coinId,best:table.best,kills:table.kills,won:table.phase==='won'};
-  request=fetch('/api/order',{
-   method:'POST',headers:{...headers,'Content-Type':'application/json'},
-   body:JSON.stringify(payload),keepalive:true
-  }).then(async r=>r.ok&&(await r.json()).ok!==false).catch(()=>false);
-  receipts.set(table,request);
- }
- const status=$('historyStatus');
- request.then(ok=>{
-  if(status?.isConnected)status.textContent='#'+String(coinId).padStart(5,'0')+' · '+(ok?tr('战绩已刻录','Run recorded'):tr('战绩未写入','Run not saved'));
- });
-}
-
 let adventure,layout,author=false,paidOrder=false,branded='',returnTo='pause',lastLayout;
 const book=readBook(get('book'),decodePuzzle);
 const saveBook=()=>put('book',JSON.stringify(book));
@@ -362,7 +326,7 @@ function panel(mode,savePause=true){
   body=stats()+`<p>${win||retired?tr('货物已全部卖出。','All crates sold.'):tr('损失 '+m.cargo+' 箱。优先击破即将放箭的红靶。',m.cargo+' crates lost. Prioritize archers marked 1.')} ${tr('本局模拟服务费 '+m.tax+' 金。','Simulated fees '+m.tax+'.')}</p>
   <p>${target?tr('好友挑战 '+target+' 金  ·  '+(win&&m.gold>target?'已超越':'未超越'),'Friend '+target+'  ·  '+(win&&m.gold>target?'Beaten':'Not beaten')):tr('本机本桌通关最高 '+(win?Math.max(prev,m.gold):prev)+' 金','Local clear record '+(win?Math.max(prev,m.gold):prev))}</p>`+
   row(again,btn('shuffle',tr('换张桌子','New seed')))+share;
-  if(equipped[m.hero])body+='<p id="historyStatus" class="fine"></p>';
+
   body+='<a id="forgeReturn" href="#" data-town-exit>'+tr('返回希望镇  ›','Back to Hope Town  ›')+'</a>';
  }else if(mode==='help'){
   title=tr('弹射与押运','How to play');
@@ -395,7 +359,7 @@ function panel(mode,savePause=true){
  $('sheet').innerHTML=`<small class="rule">${kicker}</small><h2 id="headline">${title}</h2>${body}<div id="receipt" hidden></div>`;
  $('room').inert=true;$('veil').hidden=false;$('veil').scrollTop=0;$('sheet').querySelector('button,a:not([hidden])')?.focus({preventScroll:true});
  if($('fee')){$('fee').oninput=quote;quote()}
- if($('historyStatus'))chronicle(m);
+
 }
 function code(){return m.puzzle?(m.phase==='won'?encodePuzzle(layout):''):'HT2-'+seed+'-'+(m.phase==='won'?m.gold:Number(get('high.'+seed))||target||0)}
 async function copy(){
@@ -560,7 +524,7 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 localize();
-Promise.all([preload(),run?run.open(day(),events):loadCoins()]).then(([imgs,struck])=>{
+Promise.all([preload(),run?run.open(day(),events):{}]).then(([imgs,struck])=>{
  if(run){
   hero=run.spec.hero;seed=run.log.seed;target=0;
   equipped={[hero]:run.spec};

@@ -1,3 +1,4 @@
+import {canStrike} from '../../lib/magic.js?v=light1';
 /**
  * Hope Town / 希望镇 — Grid Movement, Pathfinding & Threat Range Engine
  *
@@ -9,8 +10,8 @@
  * - Enemies block passage
  */
 
-import { getMoveCost } from '../data/terrains.js?v=20261218a';
-import { getEffectiveStats } from '../../lib/combat.js?v=20261218a';
+import { getMoveCost } from '../data/terrains.js?v=20261223s';
+import { getEffectiveStats } from '../../lib/combat.js?v=light1';
 
 export const DIRS = [
   { dx: 0, dy: -1 },
@@ -110,7 +111,7 @@ export function computeMoveAndAttackRange(unit, map, units) {
   // Union of attackable tiles from every stoppable tile (only if weapon has uses left)
   const attackable = new Set();
   const weapon = unit.weapon;
-  if (weapon && (weapon.uses == null || weapon.uses > 0)) {
+  if (canStrike(unit,weapon) && (weapon.uses == null || weapon.uses > 0)) {
     const minR = weapon.minRange ?? 1;
     const maxR = weapon.maxRange ?? 1;
 
@@ -206,7 +207,7 @@ function isPathValidWithinMov(unit, path, map, units) {
  */
 export function getAttackableTargetsFrom(unit, x, y, units) {
   const weapon = unit.weapon;
-  if (!weapon || (weapon.uses != null && weapon.uses <= 0)) return [];
+  if (!canStrike(unit,weapon) || (weapon.uses != null && weapon.uses <= 0)) return [];
   const minR = weapon.minRange ?? 1;
   const maxR = weapon.maxRange ?? 1;
 

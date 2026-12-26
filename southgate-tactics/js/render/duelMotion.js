@@ -3,6 +3,7 @@ export const sat=x=>Math.max(0,Math.min(1,x));
 export const ease=x=>(x=sat(x),x*x*(3-2*x));
 const pick=(seq,t)=>seq[Math.min(seq.length-1,Math.floor(sat(t)*seq.length))];
 const profiles={
+ priest:[[0],[0],[0],[0],[0],[0],145],
  // load, rush, strike, settle, critical pose, critical contact, impact hold
  sword:[[0,2,9,10],[11,12,6],[1,5],[5,2,0],[2,3,3,7,8,9,10],[4,5],143],
  archer:[[0,1,2,3],[3],[4,5],[5,1,0],[6,7,8,9,10,11,11],[4,5],128],
@@ -18,14 +19,14 @@ function sheet(f,crit){
  return [crit?prep:load,dash,crit?fin:normal,rest];
 }
 export function plan(a,b,e){
- const k=a.cls,c=e.crit,shot=k==='archer',blink=c&&(k==='sword'||k==='thief');
+ const k=a.cls,c=e.crit,shot=k==='archer'||k==='priest',blink=c&&(k==='sword'||k==='thief');
  const heavy=k==='fighter'||k==='armor';
  const wind=(c?570:shot?300:heavy?240:188)*(e.isFollowUp&&!c?.78:1);
  const flight=shot?(a.cart?128:160):blink?136:k==='cavalier'?247:k==='thief'?154:205;
  const hit=wind+flight,hold=!e.hit?0:e.noDamage?60:c?profiles[k][6]:heavy?92:68;
  const release=hit+hold,back=release+(c?225:145),end=back+(c?357:286);
  const [prep,rush,strike,recover]=sheet(a,c);
- const frame=a.frames[strike[0]];
+ const frame=a.frames?.[strike[0]]||[0,0,160,0,60];
  const reach=a.kind===2?91:Math.min(162,Math.max(74,frame[2]-frame[4]-18));
  const dir=a.dir,contact=b.home-dir*reach;
  return {a,b,e,k,c,shot,blink,heavy,wind,hit,hold,release,back,end,prep,rush,strike,recover,dir,contact};

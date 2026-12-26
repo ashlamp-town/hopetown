@@ -390,73 +390,73 @@ PTD.RPG = (() => {
   const STORIES = {
     prologue_intro: [
       { speaker: "旁白 · 金灯大典前夜", portrait: null, accent: "#ffd859", text: "亥时二刻，王室金库燃起冲天大火。摄政大臣维克托自导自演焚毁账册，并将六名无辜者打上通缉重犯的烙印。" },
-      { speaker: "重伤的王储", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "里奥……拿着这枚「星芒小铜坠」！它里面封存着王室最后的守护剑意，能暂时赐予你破局之力！" },
-      { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#f5c842", text: "殿下，您先躲进山间修道院。我扯下这面焦边太阳旗缠腰引兵北上——有铜坠在手，这群银面死士拦不住我！" },
+      { speaker: "重伤的王储", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "里奥……拿着这枚「星芒小铜坠」！它里面封存着王室最后的守护剑意，能暂时赐予你破局之力！" },
+      { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#f5c842", text: "殿下，您先躲进山间修道院。我扯下这面焦边太阳旗缠腰引兵北上——有铜坠在手，这群银面死士拦不住我！" },
       { speaker: "星芒共鸣", portrait: null, accent: "#78e6ff", text: "星芒铜坠临时解放！凭依技与断命一线金现已满配激活——杀出一条血路！" }
     ],
     prologue_end: [
-      { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#f5c842", text: "哈……终于把追兵引到极北山谷了……远处那片琥珀色的灯光，就是希望镇吗……" },
+      { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#f5c842", text: "哈……终于把追兵引到极北山谷了……远处那片琥珀色的灯光，就是希望镇吗……" },
       { speaker: "旁白 · 星芒熄灭", portrait: null, accent: "#ff7a6b", text: "胸口的星芒铜坠发出最后一声轻鸣，化作黯淡的青铜。连日血战与失血让里奥倒在了希望镇北门外……" },
-      { speaker: "希望镇 · 三日后", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "伤势勉强稳住了，但铜坠里的临时神技已经耗尽，我只能从头练起。——先在希望镇置办装备、积累四色结晶变强，总有一天，我要从这里一路杀回王都救出王储！" }
+      { speaker: "希望镇 · 三日后", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "伤势勉强稳住了，但铜坠里的临时神技已经耗尽，我只能从头练起。——先在希望镇置办装备、积累四色结晶变强，总有一天，我要从这里一路杀回王都救出王储！" }
     ],
     stage_intro: {
       "bandit-road": [
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#f08c4b", text: "北门外这伙山贼封住了商道，还敢打希望镇的主意。正好拿你们当磨刀石——打回王都的第一步，从这里开始！" }
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#f08c4b", text: "北门外这伙山贼封住了商道，还敢打希望镇的主意。正好拿你们当磨刀石——打回王都的第一步，从这里开始！" }
       ],
       "bounty-mill": [
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ff9f43", text: "维克托居然开出十万金币悬赏我的人头……白溪驿路已经蹲满了赏金猎人，看看到底是谁猎杀谁！" }
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ff9f43", text: "维克托居然开出十万金币悬赏我的人头……白溪驿路已经蹲满了赏金猎人，看看到底是谁猎杀谁！" }
       ],
       "kingdom-grove": [
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ef5b67", text: "王国军封锁了整条北行官道，还强征百姓的越冬三贡。既然绕不过去，那就用剑正面撕开你们的防线！" }
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ef5b67", text: "王国军封锁了整条北行官道，还强征百姓的越冬三贡。既然绕不过去，那就用剑正面撕开你们的防线！" }
       ],
       "assassin-pass": [
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#b078ff", text: "裂谷山口弥漫着熟悉的气息……是金库火夜那群会「断风步」的银面死士。这一次，我不会再逃了！" }
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#b078ff", text: "裂谷山口弥漫着熟悉的气息……是金库火夜那群会「断风步」的银面死士。这一次，我不会再逃了！" }
       ],
       "regent-gate": [
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ff4769", text: "跨过灰烬关隘，南下便是王都。维克托的摄政亲卫就在前方——为了希望镇的灯火，也为了还在等我的王储，拔剑吧！" }
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ff4769", text: "跨过灰烬关隘，南下便是王都。维克托的摄政亲卫就在前方——为了希望镇的灯火，也为了还在等我的王储，拔剑吧！" }
       ]
     },
     boss_faceoff: {
       "prologue-boss": [
-        { speaker: "银面追杀队长", portrait: "assets/units/portraits/assassin-boss.png", right: true, accent: "#b77dff", text: "奉摄政大臣密令！把王储的下落和星芒铜坠交出来，留你全尸！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "想要铜坠？先接住王室最后的星芒剑光再说！" }
+        { speaker: "银面追杀队长", portrait: "../assets/units/portraits/assassin-boss.png", right: true, accent: "#b77dff", text: "奉摄政大臣密令！把王储的下落和星芒铜坠交出来，留你全尸！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "想要铜坠？先接住王室最后的星芒剑光再说！" }
       ],
       "bandit-cav": [
-        { speaker: "石门匪首·铁骑", portrait: "assets/units/portraits/bandit-cav.png", right: true, accent: "#f07c3e", text: "哟，这不是通缉榜头号大肥羊里奥·沃恩吗？拿下你的脑袋，够老子快活三年！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "我的脑袋很贵——就怕你这杆铁枪接不住！" }
+        { speaker: "石门匪首·铁骑", portrait: "../assets/units/portraits/bandit-cav.png", right: true, accent: "#f07c3e", text: "哟，这不是通缉榜头号大肥羊里奥·沃恩吗？拿下你的脑袋，够老子快活三年！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "我的脑袋很贵——就怕你这杆铁枪接不住！" }
       ],
       "bounty-boss": [
-        { speaker: "赏金首领·黑羽罗伊", portrait: "assets/units/portraits/bounty-thief.png", right: true, accent: "#ff8c38", text: "十万金币的重赏，可不是为了让你活着走出白溪驿路的。亮剑吧，里奥！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "拿维克托脏钱办事的走狗，把你身上的悬赏密令留下！" }
+        { speaker: "赏金首领·黑羽罗伊", portrait: "../assets/units/portraits/bounty-thief.png", right: true, accent: "#ff8c38", text: "十万金币的重赏，可不是为了让你活着走出白溪驿路的。亮剑吧，里奥！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "拿维克托脏钱办事的走狗，把你身上的悬赏密令留下！" }
       ],
       "kingdom-boss": [
-        { speaker: "巡骑队长·霍尔德", portrait: "assets/units/portraits/kingdom-cav.png", right: true, accent: "#f24452", text: "里奥·沃恩！竟敢反攻官道、击溃哈伦的斧阵！奉王都急令，今日绝不放你南下一步！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "你们护的不是王国，是窃国贼维克托！让开去路！" }
+        { speaker: "巡骑队长·霍尔德", portrait: "../assets/units/portraits/kingdom-cav.png", right: true, accent: "#f24452", text: "里奥·沃恩！竟敢反攻官道、击溃哈伦的斧阵！奉王都急令，今日绝不放你南下一步！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "你们护的不是王国，是窃国贼维克托！让开去路！" }
       ],
       "assassin-boss": [
-        { speaker: "暗银面具统领·幽枭", portrait: "assets/units/portraits/assassin-boss.png", right: true, accent: "#b77dff", text: "那夜侧殿让你侥幸逃生……没想到你不仅没死，竟还敢一路杀回来！把星芒铜坠交出来！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "幽枭，这笔账从金库火夜欠到现在——今天就在山口彻底清算！" }
+        { speaker: "暗银面具统领·幽枭", portrait: "../assets/units/portraits/assassin-boss.png", right: true, accent: "#b77dff", text: "那夜侧殿让你侥幸逃生……没想到你不仅没死，竟还敢一路杀回来！把星芒铜坠交出来！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "幽枭，这笔账从金库火夜欠到现在——今天就在山口彻底清算！" }
       ],
       "regent-boss": [
-        { speaker: "亲卫百夫长·卡尔文", portrait: "assets/units/portraits/regent-boss.png", right: true, accent: "#ff4769", text: "维克托公爵有令：头号逆贼里奥·沃恩，就地格杀！有我摄政亲卫镇守灰烬关隘，你休想踏进王都半步！" },
-        { speaker: "里奥 · 沃恩", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "从希望镇一路斩到这里，星芒铜坠已经再次滚烫——卡尔文，你的铁戟挡不住明天！" }
+        { speaker: "亲卫百夫长·卡尔文", portrait: "../assets/units/portraits/regent-boss.png", right: true, accent: "#ff4769", text: "维克托公爵有令：头号逆贼里奥·沃恩，就地格杀！有我摄政亲卫镇守灰烬关隘，你休想踏进王都半步！" },
+        { speaker: "里奥 · 沃恩", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "从希望镇一路斩到这里，星芒铜坠已经再次滚烫——卡尔文，你的铁戟挡不住明天！" }
       ]
     },
     stage_clear: {
       "bandit-road": [
-        { speaker: "战后收获 · 北门打通", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "击破石门匪首·铁骑，缴获「山贼截粮账本」！北门商道重开，可以返回希望镇置办更强装备、点亮星芒成长盘了！" }
+        { speaker: "战后收获 · 北门打通", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "击破石门匪首·铁骑，缴获「山贼截粮账本」！北门商道重开，可以返回希望镇置办更强装备、点亮星芒成长盘了！" }
       ],
       "bounty-mill": [
-        { speaker: "战后收获 · 锁定黑手", portrait: "assets/units/portraits/leo.png", accent: "#ff9f43", text: "斩落黑羽罗伊，夺得「王室火漆悬赏令」！果然是维克托在背后悬赏灭口——前方就是王国军把守的北行官道！" }
+        { speaker: "战后收获 · 锁定黑手", portrait: "../assets/units/portraits/leo.png", accent: "#ff9f43", text: "斩落黑羽罗伊，夺得「王室火漆悬赏令」！果然是维克托在背后悬赏灭口——前方就是王国军把守的北行官道！" }
       ],
       "kingdom-grove": [
-        { speaker: "战后收获 · 突破官道", portrait: "assets/units/portraits/leo.png", accent: "#ef5b67", text: "霍尔德败退，缴获「巡骑封道密函」！越冬三贡的秘密已经握在手中，距离王都更近一步！" }
+        { speaker: "战后收获 · 突破官道", portrait: "../assets/units/portraits/leo.png", accent: "#ef5b67", text: "霍尔德败退，缴获「巡骑封道密函」！越冬三贡的秘密已经握在手中，距离王都更近一步！" }
       ],
       "assassin-pass": [
-        { speaker: "战后收获 · 破除断风", portrait: "assets/units/portraits/leo.png", accent: "#b77dff", text: "银面统领幽枭伏诛！习得「断风步残卷」精要，前方只剩最后一道摄政亲卫镇守的灰烬关隘！" }
+        { speaker: "战后收获 · 破除断风", portrait: "../assets/units/portraits/leo.png", accent: "#b77dff", text: "银面统领幽枭伏诛！习得「断风步残卷」精要，前方只剩最后一道摄政亲卫镇守的灰烬关隘！" }
       ],
       "regent-gate": [
-        { speaker: "凯旋 · 剑指王都", portrait: "assets/units/portraits/leo.png", accent: "#ffd859", text: "亲卫百夫长·卡尔文倒下，灰烬关隘的大门轰然洞开！南方的王都已近在眼前——殿下，我带着希望镇的灯火回来救您了！（您可继续在希望镇冲刺 Lv.40 与传说金装！）" }
+        { speaker: "凯旋 · 剑指王都", portrait: "../assets/units/portraits/leo.png", accent: "#ffd859", text: "亲卫百夫长·卡尔文倒下，灰烬关隘的大门轰然洞开！南方的王都已近在眼前——殿下，我带着希望镇的灯火回来救您了！（您可继续在希望镇冲刺 Lv.40 与传说金装！）" }
       ]
     }
   };

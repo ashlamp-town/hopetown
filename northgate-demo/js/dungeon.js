@@ -11,7 +11,7 @@ PTD.Dungeon = (() => {
       title: "序章 1 / 3 · 金库火廊（星芒初解放）",
       subtitle: "王储星芒铜坠临时解放全技能！横扫黑衣死士先锋，冲向王城暗道！",
       worldWidth: 2150, lootMult: 1.0,
-      bgOpt: "assets/fields/prologue-r1-vault.webp", bgFallback: "assets/fields/prologue-r1-vault.webp", moteColor: "#ffd859",
+      bgOpt: "../assets/fields/prologue-r1-vault.webp", bgFallback: "../assets/fields/prologue-r1-vault.webp", moteColor: "#ffd859",
       leftRoom: null, rightRoom: "prologue-r2",
       props: [
         { id: "pr1p1", propId: "gothic-balcony", x: 430, y: 316, w: 312, h: 110, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 34, platInsetX: 12 },
@@ -38,7 +38,7 @@ PTD.Dungeon = (() => {
       title: "序章 2 / 3 · 王城暗道（双波断风截杀）",
       subtitle: "⚠️ 死士主力设伏！尽情施展天降圣剑雨 [I]、升龙破 [O] 与完美弹反处决杀穿伏兵！",
       worldWidth: 2050, lootMult: 1.0,
-      bgOpt: "assets/fields/prologue-r2-corridor.webp", bgFallback: "assets/fields/prologue-r2-corridor.webp", moteColor: "#c59cff",
+      bgOpt: "../assets/fields/prologue-r2-corridor.webp", bgFallback: "../assets/fields/prologue-r2-corridor.webp", moteColor: "#c59cff",
       leftRoom: "prologue-r1", rightRoom: "prologue-r3",
       ambushWaves: [
         [
@@ -73,7 +73,7 @@ PTD.Dungeon = (() => {
       subtitle: "血量翻倍的终极追杀 Boss 镇守侧殿出口！迎战「银枭影域 · 双影合杀」，杀向希望镇！",
       worldWidth: 1680, lootMult: 1.0,
       isBossRoom: true,
-      bgOpt: "assets/fields/prologue-r3-courtyard.webp", bgFallback: "assets/fields/prologue-r3-courtyard.webp", moteColor: "#ff6b9a",
+      bgOpt: "../assets/fields/prologue-r3-courtyard.webp", bgFallback: "../assets/fields/prologue-r3-courtyard.webp", moteColor: "#ff6b9a",
       leftRoom: "prologue-r2", rightRoom: null,
       props: [
         { id: "pr3p1", propId: "gothic-balcony", x: 210, y: 316, w: 312, h: 110, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 34, platInsetX: 12 },
@@ -100,7 +100,7 @@ PTD.Dungeon = (() => {
       title: "房间 1 / 12 · 北门荒道",
       subtitle: "纯硬核 12 房突围！局内无法升级、无补给点——清敌前进，保住血量与药水。",
       worldWidth: 1850, lootMult: 1.0,
-      bgOpt: "assets/fields/ch1-room1-gate.webp", bgFallback: "assets/fields/pasture-map.webp", moteColor: "#ffd86b",
+      bgOpt: "../assets/fields/pasture-map.webp", bgFallback: "../assets/fields/pasture-map.webp", moteColor: "#ffd86b",
       leftRoom: null, rightRoom: "ch1-r2",
       props: [
         { id: "r1p1", propId: "timber-tower", x: 640, y: 346, w: 286, h: 104, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 4, platInsetX: 10 },
@@ -123,7 +123,7 @@ PTD.Dungeon = (() => {
       title: "房间 2 / 12 · 断木哨岗",
       subtitle: "双座木质哨台交叉火力！高处箭矢如雨，银面死士步步紧逼。",
       worldWidth: 2100, lootMult: 1.0,
-      bgOpt: "assets/fields/pasture-map.webp", bgFallback: "assets/fields/pasture-map.webp", moteColor: "#ffd56c",
+      bgOpt: "../assets/fields/pasture-map.webp", bgFallback: "../assets/fields/pasture-map.webp", moteColor: "#ffd56c",
       leftRoom: "ch1-r1", rightRoom: "ch1-r3",
       props: [
         { id: "r2p1", propId: "timber-tower", x: 460, y: 346, w: 286, h: 104, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 4, platInsetX: 10 },
@@ -148,7 +148,7 @@ PTD.Dungeon = (() => {
       title: "房间 3 / 12 · 乱石陡坡",
       subtitle: "高低落差崖路！从高台跃下发动 S+J 高空流星破清场。",
       worldWidth: 2200, lootMult: 1.05,
-      bgOpt: "assets/fields/pasture-map.webp", bgFallback: "assets/fields/pasture-map.webp", moteColor: "#ffd56c",
+      bgOpt: "../assets/fields/pasture-map.webp", bgFallback: "../assets/fields/pasture-map.webp", moteColor: "#ffd56c",
       leftRoom: "ch1-r2", rightRoom: "ch1-r4",
       props: [
         { id: "r3p1", propId: "stone-cliff", x: 400, y: 336, w: 276, h: 97, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 14, platInsetX: 14 },
@@ -174,7 +174,7 @@ PTD.Dungeon = (() => {
       title: "房间 4 / 12 · 林间隘口",
       subtitle: "精英「山道断刃首领」扼守隘口，当心高速突刺！",
       worldWidth: 2150, lootMult: 1.1,
-      bgOpt: "assets/fields/grove-map.webp", bgFallback: "assets/fields/grove-map.webp", moteColor: "#c4e68a",
+      bgOpt: "../assets/fields/grove-map.webp", bgFallback: "../assets/fields/grove-map.webp", moteColor: "#c4e68a",
       leftRoom: "ch1-r3", rightRoom: "ch1-r5",
       props: [
         { id: "r4p1", propId: "timber-tower", x: 480, y: 346, w: 286, h: 104, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 4, platInsetX: 10 },
@@ -198,7 +198,7 @@ PTD.Dungeon = (() => {
       title: "房间 5 / 12 · 匪寨前营",
       subtitle: "⚠️ 锁门双波伏击！清空全部两波山贼才能突围。",
       worldWidth: 1800, lootMult: 1.15,
-      bgOpt: "assets/fields/ch1-room4-stockade.webp", bgFallback: "assets/fields/mill-map.webp", moteColor: "#ffae5c",
+      bgOpt: "../assets/fields/mill-map.webp", bgFallback: "../assets/fields/mill-map.webp", moteColor: "#ffae5c",
       leftRoom: "ch1-r4", rightRoom: "ch1-r6",
       ambushWaves: [
         [
@@ -230,7 +230,7 @@ PTD.Dungeon = (() => {
       title: "房间 6 / 12 · 黑风断桥（前半程决战）",
       subtitle: "前半程最终考验！击破精英「黑风斧头目」，前方 7 号房便是【懦夫撤离房】！",
       worldWidth: 2150, lootMult: 1.2,
-      bgOpt: "assets/fields/mill-map.webp", bgFallback: "assets/fields/mill-map.webp", moteColor: "#ff9b54",
+      bgOpt: "../assets/fields/mill-map.webp", bgFallback: "../assets/fields/mill-map.webp", moteColor: "#ff9b54",
       leftRoom: "ch1-r5", rightRoom: "ch1-r7",
       props: [
         { id: "r6p1", propId: "timber-tower", x: 420, y: 346, w: 286, h: 104, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 4, platInsetX: 10 },
@@ -259,7 +259,7 @@ PTD.Dungeon = (() => {
       subtitle: "此处可止损撤离，带走已得战利品；继续深入奖更丰，战死则颗粒无收。",
       worldWidth: 1420, lootMult: 1.0,
       isCowardRoom: true,
-      bgOpt: "assets/fields/ch1-room3-camp.webp", bgFallback: "assets/fields/grove-map.webp", moteColor: "#78e6ff",
+      bgOpt: "../assets/fields/grove-map.webp", bgFallback: "../assets/fields/grove-map.webp", moteColor: "#78e6ff",
       leftRoom: "ch1-r6", rightRoom: "ch1-r8",
       props: [
         { id: "r7f1", propId: "fg-foliage", x: 120, y: 456, w: 420, h: 96, layer: "front", flipX: false, hasPlatform: false },
@@ -276,7 +276,7 @@ PTD.Dungeon = (() => {
       title: "房间 8 / 12 · 暗谷险道【深水区 · 掉率 +45%】",
       subtitle: "已越过懦夫房、铁门封锁无退路！击杀掉落 +45%，必须斩杀 12 房 Boss 才能带奖回城！",
       worldWidth: 2200, lootMult: 1.45,
-      bgOpt: "assets/fields/pass-map.webp", bgFallback: "assets/fields/pass-map.webp", moteColor: "#ff926b",
+      bgOpt: "../assets/fields/pass-map.webp", bgFallback: "../assets/fields/pass-map.webp", moteColor: "#ff926b",
       leftRoom: null, rightRoom: "ch1-r9",
       props: [
         { id: "r8p1", propId: "stone-cliff", x: 420, y: 336, w: 276, h: 97, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 14, platInsetX: 14 },
@@ -302,7 +302,7 @@ PTD.Dungeon = (() => {
       title: "房间 9 / 12 · 悬崖箭阵【掉率 +45%】",
       subtitle: "三层崖壁密集弓阵！迅速抢占高台切后排，别在平地挨射！",
       worldWidth: 2350, lootMult: 1.45,
-      bgOpt: "assets/fields/pass-map.webp", bgFallback: "assets/fields/pass-map.webp", moteColor: "#ff926b",
+      bgOpt: "../assets/fields/pass-map.webp", bgFallback: "../assets/fields/pass-map.webp", moteColor: "#ff926b",
       leftRoom: "ch1-r8", rightRoom: "ch1-r10",
       props: [
         { id: "r9p1", propId: "stone-cliff", x: 360, y: 336, w: 276, h: 97, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 14, platInsetX: 14 },
@@ -330,7 +330,7 @@ PTD.Dungeon = (() => {
       title: "房间 10 / 12 · 内寨铁壁【锁门两波 · 掉率 +50%】",
       subtitle: "⚠️ 匪寨内城死斗！迎战重斧狂潮与高台狙击！",
       worldWidth: 1900, lootMult: 1.5,
-      bgOpt: "assets/fields/ch1-room4-stockade.webp", bgFallback: "assets/fields/mill-map.webp", moteColor: "#ff7a45",
+      bgOpt: "../assets/fields/mill-map.webp", bgFallback: "../assets/fields/mill-map.webp", moteColor: "#ff7a45",
       leftRoom: "ch1-r9", rightRoom: "ch1-r11",
       ambushWaves: [
         [
@@ -363,7 +363,7 @@ PTD.Dungeon = (() => {
       title: "房间 11 / 12 · 血染石阶（Boss 前最后防线）",
       subtitle: "双精英护卫镇守石门外阶！杀穿这里就能直面「石门匪首·铁骑」！",
       worldWidth: 2300, lootMult: 1.55,
-      bgOpt: "assets/fields/pass-map.webp", bgFallback: "assets/fields/pass-map.webp", moteColor: "#ff6644",
+      bgOpt: "../assets/fields/pass-map.webp", bgFallback: "../assets/fields/pass-map.webp", moteColor: "#ff6644",
       leftRoom: "ch1-r10", rightRoom: "ch1-r12",
       props: [
         { id: "r11p1", propId: "timber-tower", x: 400, y: 346, w: 286, h: 104, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 4, platInsetX: 10 },
@@ -391,7 +391,7 @@ PTD.Dungeon = (() => {
       subtitle: "斩杀「石门匪首·铁骑」即可带走全 12 房巨额战利品凯旋！战死则颗粒无收！",
       worldWidth: 1540, lootMult: 1.65,
       isBossRoom: true,
-      bgOpt: "assets/fields/ch1-room6-boss.webp", bgFallback: "assets/fields/pass-map.webp", moteColor: "#ff5538",
+      bgOpt: "../assets/fields/pass-map.webp", bgFallback: "../assets/fields/pass-map.webp", moteColor: "#ff5538",
       leftRoom: "ch1-r11", rightRoom: null,
       props: [
         { id: "r12p1", propId: "stone-cliff", x: 200, y: 336, w: 230, h: 86, layer: "mid", flipX: false, hasPlatform: true, platTopOffset: 13, platInsetX: 12 },

@@ -321,7 +321,7 @@ PTD.Town = (() => {
       <div class="bag-layout">
         <div class="bag-left">
           <div class="hero-stat-card">
-            <img src="assets/units/portraits/leo.png" alt="里奥" />
+            <img src="../assets/units/portraits/leo.png" alt="里奥" />
             <div class="hsc-info">
               <div class="hsc-name">里奥 · 沃恩 <span>Lv.${stats.level}</span></div>
               <div class="hsc-grid">

@@ -1,1 +1,0 @@
-{"name":"hope-town-arena","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test tests/arena.test.js"}}

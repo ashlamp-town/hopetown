@@ -3,11 +3,15 @@
  * That party is the staked character NFTs saved by the main game.
  * This page does not connect a wallet.
  */
-const SAVE_KEY = 'ashlamp-town-save-v1';
+export const practice = typeof location !== 'undefined' &&
+  ['localhost','127.0.0.1','[::1]'].includes(location.hostname) &&
+  new URLSearchParams(location.search).get('play') === 'local';
+const SAVE_KEY = practice ? 'hopetown-offline-party-v1' : 'ashlamp-town-save-v1';
 const PARTY_MESSAGE = 'hopetown-party';
-const SESSION_PARTY_KEY = 'hopetown-tactics-party-cache-v1';
+const SESSION_PARTY_KEY = practice ? 'hopetown-offline-tactics-cache-v1' : 'hopetown-tactics-party-cache-v1';
 
 const CLASS_TEMPLATE = {
+  priest: 'chaplain',
   sword: 'leo',
   archer: 'sylvie',
   armor: 'marta',
@@ -87,6 +91,7 @@ function nftOwnData(unit) {
     spd: finite(u.spd),
     luck: finite(u.luck),
     def: finite(u.def),
+    mag: finite(u.mag), res: finite(u.res),
     weaponId,
     weaponUses: uses,
     equippedRowId: u.equippedRowId != null && u.equippedRowId !== '' ? u.equippedRowId : null,
@@ -134,7 +139,12 @@ export function readSavedGameParty() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      const fromSave = rosterFromGameSave(JSON.parse(raw));
+      const saved = JSON.parse(raw);
+      if (practice && Array.isArray(saved?.party)) {
+        return rosterFromMessage({ units: saved.party.map((u,i) => ({...u,tokenId:String(u.tokenId||i+1),
+          classKey:u.classId, weaponUses:u.weaponUses?.[u.weaponId]})) });
+      }
+      const fromSave = rosterFromGameSave(saved);
       if (fromSave.length > 0) return fromSave;
     }
   } catch (e) {}

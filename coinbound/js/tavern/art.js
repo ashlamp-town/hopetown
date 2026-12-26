@@ -1,15 +1,15 @@
 import {mintCanvas,mintFinish} from '../forge/mint.js';
 import {L,R,W,H,LINE,friends} from './model.js';
 export const assets={
- felt:'assets/coin/felt.png',sword:'assets/units/heroes/mug-sword.webp',
- archer:'assets/units/heroes/mug-archer.webp',armor:'assets/units/heroes/mug-armor.webp',
- thief:'assets/units/heroes/mug-thief.webp',fighter:'assets/units/heroes/mug-fighter.webp',cavalier:'assets/units/heroes/mug-cavalier.webp',
- 'bandit-sword':'assets/units/portraits/bandit-sword.png','bandit-axe':'assets/units/portraits/bandit-axe.png',
- 'bandit-cav':'assets/units/portraits/bandit-cav.png','bandit-bow':'assets/units/portraits/bandit-bow.png',
- 'kingdom-armor':'assets/units/portraits/kingdom-armor.png','kingdom-bow':'assets/units/portraits/kingdom-bow.png',
- 'kingdom-cav':'assets/units/portraits/kingdom-cav.png','kingdom-axe':'assets/units/portraits/kingdom-axe.png',
- 'assassin-blade':'assets/units/portraits/assassin-blade.png','assassin-bow':'assets/units/portraits/assassin-bow.png',
- 'assassin-boss':'assets/units/portraits/assassin-boss.png','regent-boss':'assets/units/portraits/regent-boss.png'
+ felt:'assets/coin/felt.webp',sword:'../assets/units/mug-sword.webp',
+ archer:'../assets/units/mug-archer.webp',armor:'../assets/units/mug-armor.webp',
+ thief:'../assets/units/mug-thief.webp',fighter:'../assets/units/mug-fighter.webp',cavalier:'../assets/units/mug-cavalier.webp',
+ 'bandit-sword':'../assets/units/portraits/bandit-sword.png','bandit-axe':'../assets/units/portraits/bandit-axe.png',
+ 'bandit-cav':'../assets/units/portraits/bandit-cav.png','bandit-bow':'../assets/units/portraits/bandit-bow.png',
+ 'kingdom-armor':'../assets/units/portraits/kingdom-armor.png','kingdom-bow':'../assets/units/portraits/kingdom-bow.png',
+ 'kingdom-cav':'../assets/units/portraits/kingdom-cav.png','kingdom-axe':'../assets/units/portraits/kingdom-axe.png',
+ 'assassin-blade':'../assets/units/portraits/assassin-blade.png','assassin-bow':'../assets/units/portraits/assassin-bow.png',
+ 'assassin-boss':'../assets/units/portraits/assassin-boss.png','regent-boss':'../assets/units/portraits/regent-boss.png'
 };
 export const resource=path=>globalThis.POCKET?.[path]||path;
 export async function preload(){

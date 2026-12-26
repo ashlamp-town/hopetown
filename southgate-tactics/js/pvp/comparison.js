@@ -1,5 +1,5 @@
-import {equip,loadout,preview} from './rules.js?v=20261218a';
-import {forShot,targets} from './siege.js?v=20261218a';
+import {equip,loadout,preview} from './rules.js?v=20261223s';
+import {forShot,targets} from './siege.js?v=20261223s';
 
 // Each row uses the exact attack origin and combat forecast used by the ranked match.
 export function compareGear(game,unit,pos,foe){

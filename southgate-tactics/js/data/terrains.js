@@ -19,7 +19,7 @@ export const TERRAINS = {
     avo: 0,
     healPct: 0,
     cost: { infantry: 1, armor: 1, cavalry: 1 },
-    battleBg: 'assets/ui/battle-bg-outskirts.webp'
+    battleBg: '../assets/ui/battle-bg-outskirts.webp'
   },
   road: {
     id: 'road',
@@ -29,7 +29,7 @@ export const TERRAINS = {
     avo: 0,
     healPct: 0,
     cost: { infantry: 1, armor: 1, cavalry: 1 },
-    battleBg: 'assets/ui/battle-bg-outskirts.webp'
+    battleBg: '../assets/ui/battle-bg-outskirts.webp'
   },
   forest: {
     id: 'forest',
@@ -39,7 +39,7 @@ export const TERRAINS = {
     avo: 20,
     healPct: 0,
     cost: { infantry: 2, armor: 2, cavalry: 3 },
-    battleBg: 'assets/ui/battle-bg-outskirts.webp'
+    battleBg: '../assets/ui/battle-bg-outskirts.webp'
   },
   snow: {
     id: 'snow',
@@ -49,7 +49,7 @@ export const TERRAINS = {
     avo: 10,
     healPct: 0,
     cost: { infantry: 2, armor: 2, cavalry: 3 },
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
+    battleBg: '../assets/ui/battle-bg-bridge.webp'
   },
   mountain: {
     id: 'mountain',
@@ -59,7 +59,7 @@ export const TERRAINS = {
     avo: 30,
     healPct: 0,
     cost: { infantry: 3, armor: null, cavalry: null },
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
+    battleBg: '../assets/ui/battle-bg-bridge.webp'
   },
   wall: {
     id: 'wall',
@@ -69,7 +69,7 @@ export const TERRAINS = {
     avo: 15,
     healPct: 0,
     cost: { infantry: 3, armor: 3, cavalry: 3 },
-    battleBg: 'assets/ui/battle-bg-ashgate.webp'
+    battleBg: '../assets/ui/battle-bg-ashgate.webp'
   },
   bridge: {
     id: 'bridge',
@@ -79,7 +79,7 @@ export const TERRAINS = {
     avo: 0,
     healPct: 0,
     cost: { infantry: 1, armor: 1, cavalry: 1 },
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
+    battleBg: '../assets/ui/battle-bg-bridge.webp'
   },
   gate: {
     id: 'gate',
@@ -89,7 +89,7 @@ export const TERRAINS = {
     avo: 20,
     healPct: 0.2,
     cost: { infantry: 1, armor: 1, cavalry: 1 },
-    battleBg: 'assets/ui/battle-bg-stonegate.webp'
+    battleBg: '../assets/ui/battle-bg-stonegate.webp'
   },
   water: {
     id: 'water',
@@ -99,22 +99,22 @@ export const TERRAINS = {
     avo: 0,
     healPct: 0,
     cost: { infantry: null, armor: null, cavalry: null },
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
+    battleBg: '../assets/ui/battle-bg-bridge.webp'
   },
   ice: {
     id:'ice', code:'I', name:{zh:'薄冰',en:'Thin ice'},
     def:0, avo:-10, healPct:0, cost:{infantry:1,armor:1,cavalry:1},
-    battleBg:'assets/ui/battle-bg-stonegate.webp'
+    battleBg:'../assets/ui/battle-bg-stonegate.webp'
   },
   ford: {
     id:'ford', code:'V', name:{zh:'浅滩',en:'Shallows'},
     def:0, avo:0, healPct:0, cost:{infantry:2,armor:3,cavalry:2},
-    battleBg:'assets/ui/battle-bg-bridge.webp'
+    battleBg:'../assets/ui/battle-bg-bridge.webp'
   },
   ruin: {
     id:'ruin', code:'X', name:{zh:'废塔',en:'Ruined tower'},
     def:0, avo:0, healPct:0, cost:{infantry:null,armor:null,cavalry:null},
-    battleBg:'assets/ui/battle-bg-stonegate.webp'
+    battleBg:'../assets/ui/battle-bg-stonegate.webp'
   },
   cliff: {
     id: 'cliff',
@@ -124,7 +124,7 @@ export const TERRAINS = {
     avo: 0,
     healPct: 0,
     cost: { infantry: null, armor: null, cavalry: null },
-    battleBg: 'assets/ui/battle-bg-bridge.webp'
+    battleBg: '../assets/ui/battle-bg-bridge.webp'
   }
 };
 

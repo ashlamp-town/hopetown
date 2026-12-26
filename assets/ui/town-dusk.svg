@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 68" width="680" height="136" shape-rendering="crispEdges">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#1c3048"/><stop offset=".44" stop-color="#4e677c"/><stop offset=".76" stop-color="#bb8772"/><stop offset="1" stop-color="#ffbb62"/></linearGradient>
+ <radialGradient id="h"><stop stop-color="#ffe198" stop-opacity=".52"/><stop offset="1" stop-color="#fff0bd" stop-opacity="0"/></radialGradient>
+ <path id="pine" fill="#142938" d="M0 0h1v4h1v3h2v2h-2v2h2v2h2v2H3v2h2v2h2v3H2v4h-3v-4h-5v-2h2v-3h2v-2h-3v-2h2v-2h2V9h-2V7h2V4h1Z"/>
+ <g id="house"><path fill="#213342" d="M0 2h17v14H0z"/><path fill="#182837" d="M-2 3v-2h2v-3h2v-3h2v-2h8v-3h2v5h1v3h2v3h2v2z"/><path fill="#f6aa55" d="M3 5h2v4H3zM7 5h2v4H7zM14 10h1v2h-1z"/></g>
+ <g id="star" fill="#ffedaf"><path d="M-2 0h5v1h-5zM0-2h1v5H0z"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h340v68H0z"/>
+<circle fill="url(#h)" cx="214" cy="22" r="30"/>
+<path fill="#ffe9b0" d="M210 13h8v1h2v2h2v2h1v8h-1v2h-2v2h-2v1h-8v-1h-2v-2h-2v-2h-1v-8h1v-2h2v-2h2z"/>
+<g fill="#ffd9af" opacity=".42"><path d="M141 27h30v-2h6v-2h10v2h10v2h20v1h-76zM189 31h42v1h-42zM244 16h23v-2h14v-2h8v2h6v3h-51zM65 14h26v-2h22v1h10v2H65z"/></g>
+<use href="#star" x="137" y="13"/><use href="#star" x="238" y="8"/><use href="#star" x="303" y="23"/>
+<path stroke="#ffedb9" stroke-dasharray="1 18 1 47 1 65 1 12" d="M0 6H340M16 18H340M57 10H340M9 25H340"/>
+<path fill="#495467" d="M0 33L66 23L125 44L158 29L166 34L175 31L207 45L232 37L246 25L255 30L268 18L297 44L322 27L340 30V68H0Z"/>
+<path fill="#354356" d="M0 46L50 18L120 35L167 47L181 38L205 49L223 42L248 45L315 25L340 41V68H0z"/>
+<path fill="#293c50" d="M94 55v-8h19V37h5v-9l4-15 4 15v10h5V32l5-9 5 9v6h7v-4l7-14 7 14v13h7v-5h3v12h22v14H94z"/>
+<path fill="#d99f62" d="M121 30h2v4h-2zM154 36h2v3h-2zM132 43h2v3h-2zM138 43h2v3h-2z"/>
+<use href="#house" x="98" y="52"/><use href="#house" x="114" y="56"/><use href="#house" x="130" y="52"/><use href="#house" x="148" y="57"/><use href="#house" x="166" y="54"/><use href="#house" x="183" y="59"/><use href="#house" x="225" y="55"/><use href="#house" x="244" y="51"/><use href="#house" x="293" y="58"/>
+<g fill="#162a39"><path d="M0 52L112 55L190 61L250 58L340 45V68H0Z"/></g>
+<use href="#pine" x="198" y="42"/><use href="#pine" x="206" y="50"/><use href="#pine" x="240" y="43"/><use href="#pine" x="248" y="36"/><use href="#pine" x="310" y="34"/><use href="#pine" x="321" y="41"/><use href="#pine" x="332" y="30"/>
+<path fill="#0e202c" d="M0 65h144v-3h27v2h40v-2h22v-3h36v2h28v-3h17v-3h26v13H0z"/>
+</svg>

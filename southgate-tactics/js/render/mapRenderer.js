@@ -1,15 +1,15 @@
-import {valleyFrame} from './valley.js?v=20261218a';
-import {drawCart,shotTrace} from './cart.js?v=20261218a';
+import {valleyFrame} from './valley.js?v=south24';
+import {drawCart,shotTrace} from './cart.js?v=20261223s';
 /**
  * Hope Town / 希望镇 — Tactical Map Renderer
  *
  * Combines:
  * - Crisp GBA 16-bit auto-tiled pixel terrain (pixelTiles.js)
- * - Official Hope Town NEW 2-frame pixel-art map unit sprites (assets/map/units/{class}-0/1.webp)
+ * - Official Hope Town NEW 2-frame pixel-art map unit sprites (../assets/map/units/{class}-0/1.webp)
  * - Distinct faction rings, color grading for allies/enemies, boss crowns, HP bars & FE7 path arrow
  */
 
-import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261218a';
+import { bakeMapTerrainFrames } from './pixelTiles.js?v=20261223s';
 
 export const TILE_SIZE = 56;
 
@@ -27,8 +27,8 @@ function loadImg(src) {
 
 // Preload all 6 official new 2-frame map sprites
 ['sword', 'archer', 'armor', 'cavalier', 'thief', 'fighter'].forEach(c => {
-  loadImg(`assets/map/units/${c}-0.webp`);
-  loadImg(`assets/map/units/${c}-1.webp`);
+  loadImg(`../assets/map/units/${c}-0.webp`);
+  loadImg(`../assets/map/units/${c}-1.webp`);
 });
 
 function getMapTintFilter(unit) {
@@ -75,7 +75,7 @@ export class MapRenderer {
     this.compact=!!map.carts;
     this.resize();
     this.bakedMapRef = map;
-    this.bakedFrames = bakeMapTerrainFrames(map);
+    this.bakedFrames = map.campaign?[valleyFrame(map)]:bakeMapTerrainFrames(map);
 
     const mapW = map.cols * TILE_SIZE;
     const mapH = map.rows * TILE_SIZE;
@@ -83,7 +83,7 @@ export class MapRenderer {
       (this.viewW - 40) / mapW,
       (this.viewH - 40) / mapH
     );
-    this.camera.zoom = map.carts ? Math.max(.25, Math.min(1.65,fitZoom)) : Math.max(0.85, Math.min(1.24, Math.max(fitZoom, 0.94)));
+    this.camera.zoom = map.campaign ? Math.max(.17,Math.min(1.35,fitZoom)) : map.carts ? Math.max(.25, Math.min(1.65,fitZoom)) : Math.max(0.85, Math.min(1.24, Math.max(fitZoom, 0.94)));
     this.camera.x = (this.viewW - mapW * this.camera.zoom) / 2;
     this.camera.y = (this.viewH - mapH * this.camera.zoom) / 2;
     this.targetCamera.x = this.camera.x;
@@ -128,7 +128,8 @@ export class MapRenderer {
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
     const oldZoom = this.camera.zoom;
-    const newZoom = Math.max(0.7, Math.min(1.65, oldZoom + delta));
+    const minZoom = map.campaign ? Math.max(.17,Math.min(.7,(this.viewW-40)/(map.cols*TILE_SIZE),(this.viewH-40)/(map.rows*TILE_SIZE))) : .7;
+    const newZoom = Math.max(minZoom, Math.min(1.65, oldZoom + delta));
     if (Math.abs(newZoom - oldZoom) < 0.001) return;
 
     const worldX = (sx - this.camera.x) / oldZoom;
@@ -149,12 +150,12 @@ export class MapRenderer {
     let x = cx;
     let y = cy;
     const pad = 90;
-    if (mapW + pad * 2 <= this.viewW) {
+    if (mapW + (map.campaign?0:pad*2) <= this.viewW) {
       x = (this.viewW - mapW) / 2;
     } else {
       x = Math.min(pad, Math.max(this.viewW - mapW - pad, x));
     }
-    if (mapH + pad * 2 <= this.viewH) {
+    if (mapH + (map.campaign?0:pad*2) <= this.viewH) {
       y = (this.viewH - mapH) / 2;
     } else {
       y = Math.min(pad, Math.max(this.viewH - mapH - pad, y));
@@ -193,13 +194,15 @@ export class MapRenderer {
   }
 
   render(state, timeMs) {
+    const oldW=this.viewW,oldH=this.viewH;
     this.resize();
+    if(state.map?.campaign && (oldW!==this.viewW||oldH!==this.viewH))this.centerOnMap(state.map);
     const { map, units, cursor, selectedUnit, moveRange, attackRange, targetSet, previewPath, showDangerZone, dangerZone } = state;
     if (!map) return;
 
     if (this.bakedMapRef !== map || this.bakedFrames.length === 0) {
       this.bakedMapRef = map;
-      this.bakedFrames = bakeMapTerrainFrames(map);
+      this.bakedFrames = map.campaign?[valleyFrame(map)]:bakeMapTerrainFrames(map);
     }
 
     this.camera.x += (this.targetCamera.x - this.camera.x) * 0.16;
@@ -233,7 +236,7 @@ export class MapRenderer {
 
     // 1. Auto-tiled GBA pixel-art terrain
     const terrainFrame = Math.floor(timeMs / 420) % this.bakedFrames.length;
-    ctx.drawImage(map.carts?valleyFrame(map,timeMs):this.bakedFrames[terrainFrame], 0, 0, mapW, mapH);
+    ctx.drawImage((map.carts||map.campaign)?valleyFrame(map,timeMs):this.bakedFrames[terrainFrame], 0, 0, mapW, mapH);
 
     // Animated golden exit chevrons
     for (let y = 0; y < map.rows; y++) {
@@ -343,6 +346,27 @@ export class MapRenderer {
       this._drawUnit(ctx, unit, isSelected, timeMs);
     }
 
+    for(const ally of state.healTargets||[]){
+      this._drawRangeTile(ctx,ally.x,ally.y,'#39ff9b44','#a5ffb8');
+    }
+    if(state.healFx){
+      const {caster,target,at}=state.healFx;
+      const u=Math.max(0,Math.min(1,(timeMs-at)/680));
+      const cx=(target.x+.5)*TILE_SIZE,cy=(target.y+.5)*TILE_SIZE;
+      ctx.save();
+      ctx.globalAlpha=Math.sin(Math.PI*u);
+      ctx.strokeStyle='#cbffae';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo((caster.x+.5)*TILE_SIZE,(caster.y+.3)*TILE_SIZE);
+      ctx.quadraticCurveTo((caster.x+target.x+1)*TILE_SIZE/2,cy-60,cx,cy);ctx.stroke();
+      ctx.translate(cx,cy);ctx.shadowColor='#39ffa2';ctx.shadowBlur=9;
+      ctx.beginPath();ctx.ellipse(0,14,20+u*10,7+4*u,0,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#ecffc1';
+      for(let j=0;j<9;j++){
+        const x=Math.cos(j*2.4+u*2)*23,y=18-((u+j*.37)%1)*60;
+        ctx.fillRect(x-1,y-4,2,8);ctx.fillRect(x-3,y-1,6,2);
+      }
+      ctx.restore();
+    }
     if(state.trace)shotTrace(ctx,state.trace,TILE_SIZE,timeMs);
     // 7. Animated 4-corner Golden Cursor
     if (cursor) {
@@ -464,6 +488,10 @@ export class MapRenderer {
     // Official 2-frame Hope Town new map sprite
     const frameSpeed = isSelected ? 210 : 380;
     const frameIdx = unit.acted ? 0 : (Math.floor(timeMs / frameSpeed) % 2);
+    if(unit.classId==='priest'){
+      ctx.fillStyle=isPlayer?'#22538e':'#a12b3e';ctx.fillRect(cx+8,drawY-1,16,16);
+      ctx.fillStyle='#fff2b6';ctx.fillRect(cx+14,drawY+1,4,12);ctx.fillRect(cx+10,drawY+5,12,4);
+    }
     const spriteUrl = unit.mapSprites?.[frameIdx] || unit.mapSprites?.[0];
     const spriteImg = loadImg(spriteUrl);
 

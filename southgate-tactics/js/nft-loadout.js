@@ -10,8 +10,9 @@
  * (durability-ledger.js) so the same weapon on the same NFT can be repaired in the main town.
  */
 
-import { PROMOTION_BONUSES } from '../lib/combat.js?v=20261218a';
-import { CLASS_CURVE } from './data/units.js?v=20261218a';
+import { staffCatalog,lightBook } from '../lib/magic.js?v=light1';
+import { PROMOTION_BONUSES } from '../lib/combat.js?v=light1';
+import { CLASS_CURVE } from './data/units.js?v=light1';
 
 
 /** Constitution used by tactics enemies of this class: class base, plus promotion bonus if promoted. */
@@ -27,6 +28,7 @@ export const NFT_CLASS_ORDER = ['sword', 'archer', 'armor', 'cavalier', 'thief',
 
 /** lib/data.js CLASSES[].weaponType */
 export const CLASS_WEAPON_TYPE = {
+  priest: 'staff',
   sword: 'sword',
   thief: 'sword',
   cavalier: 'lance',
@@ -63,6 +65,7 @@ function w(id, zh, en, type, mt, hit, wt, maxUses, extra = {}) {
 }
 
 export const MAIN_GAME_WEAPONS = {
+  ...staffCatalog,light_book:lightBook,
   iron_sword: w('iron_sword', '铁剑', 'Iron Sword', 'sword', 5, 90, 5, 35),
   steel_sword: w('steel_sword', '钢剑', 'Steel Sword', 'sword', 8, 80, 8, 30),
   slim_sword: w('slim_sword', '细剑', 'Slim Sword', 'sword', 3, 100, 2, 35),
@@ -138,6 +141,7 @@ export function makeMainGameWeaponInstance(id, uses) {
 export function nftCanUseWeapon(classKey, promoted, weaponId) {
   const base = mainGameWeapon(weaponId);
   const type = CLASS_WEAPON_TYPE[classKey];
+  if(base?.type==="light")return classKey==="priest" && !!promoted;
   if (!base || !type || base.type !== type) return false;
   if (base.promotedOnly && !promoted) return false;
   return true;
@@ -206,7 +210,7 @@ export function nftDeployBlock(nft, mapDef) {
 
 /** Group roster into the six class columns (all columns present, even empty). */
 export function groupRosterByClass(roster) {
-  const cols = NFT_CLASS_ORDER.map(classKey => ({ classKey, nfts: [] }));
+  const cols = ((roster||[]).some(n=>n.classKey==="priest") ? [...NFT_CLASS_ORDER,"priest"] : NFT_CLASS_ORDER).map(classKey => ({ classKey, nfts: [] }));
   (roster || []).forEach(nft => {
     const col = cols.find(c => c.classKey === nft.classKey);
     if (col) col.nfts.push(nft);
@@ -243,6 +247,7 @@ export function applyNftToUnit(unit, nft, chosenKey) {
     skl: num(nft.skill, unit.stats?.skl || 0),
     spd: num(nft.spd, unit.stats?.spd || 0),
     lck: num(nft.luck, unit.stats?.lck || 0),
+    mag: num(nft.mag, undefined), res: num(nft.res, undefined),
     def: num(nft.def, unit.stats?.def || 0),
     // Same constitution as enemies of this class (CLASS_CURVE base + promotion con).
     con: classConstitution(nft.classKey || nft.classId || unit.classId, !!nft.promoted)

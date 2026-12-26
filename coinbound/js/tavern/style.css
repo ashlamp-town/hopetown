@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--paper:#fff3d0;--amber:#ffd379;--brass:#b18042;--tint:#efd2a2;--board:min(77.2dvh,60vw);--s:clamp(13px,min(1.42vw,2.16dvh),23px)}
 body{margin:0;background:#1b0c08;color:var(--paper);font:var(--s)/1.45 "Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}
 #room{height:100dvh;display:grid;grid-template-columns:1fr var(--board) 1fr;align-items:center;isolation:isolate;position:relative}
-#room:before,#room:after{content:"";position:absolute;inset:0;z-index:-1;background:url('../../assets/coin/inn.png') left center/100% 100% no-repeat}
+#room:before,#room:after{content:"";position:absolute;inset:0;z-index:-1;background:url('../../assets/coin/inn.webp') left center/100% 100% no-repeat}
 #room:after{background:linear-gradient(0deg,#0e0604ed 0%,#14080599 17%,transparent 56%),linear-gradient(90deg,transparent 15%,#16070444 44%,#10080355),radial-gradient(ellipse,#4f150000 53%,#17060359)}
 .board{width:var(--board);aspect-ratio:4/5;border-radius:1.6%;position:relative;box-shadow:0 22px 40px #000d,0 0 65px #170702c9,0 0 0 2px #492216;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
