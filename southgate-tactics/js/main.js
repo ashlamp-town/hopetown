@@ -36,7 +36,7 @@ import {
   nftPackEntries,
   syncActiveLoadoutUses
 } from './nft-loadout.js?v=light1';
-import { createSouthHero, createSouthEnemy, equipSouthWeapon, promotionName, promotionLabel, forecastCrit } from './south-combat.js?v=light1';
+import { createSouthHero, createSouthEnemy, seededEnemySpec, equipSouthWeapon, promotionName, promotionLabel, forecastCrit } from './south-combat.js?v=light1';
 import {heal, recovery, supportOrder, deployedIds} from './engine/cleric.js?v=light1';
 import { makeAtlas } from './atlas.js?v=pixel9';
 import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=light1';
@@ -179,6 +179,7 @@ function currentDurabilityWriteback() {
 
 // Mirror of the writeback in localStorage (Audit #10: per-account bucket v2).
 import {victorySixths} from '../lib/merit.js';
+import {rng as seedRng, mixSeed} from '../lib/seed-rng.js?v=light1';
 import { practice } from './nft-roster.js?v=light1';
 const PENDING_DURABILITY_KEY = practice ? 'hopetown-offline-durability-v1' : 'hopetown-tactics-durability-pending-v1';
 let tacticsExitSent = false;
@@ -505,6 +506,34 @@ function renderTownHub() {
 }
 
 let partySelectionPrimed = false;
+let campaignSeed = null;
+let campaignCombatSeq = 0;
+let campaignActionLog = [];
+let campaignBeginPending = null;
+let formalMeritReady = false;
+
+let pendingCampaignAction = null;
+
+function resetCampaignTracking() {
+  pendingCampaignAction = null;
+  campaignSeed = null;
+  campaignCombatSeq = 0;
+  campaignActionLog = [];
+  campaignBeginPending = null;
+  formalMeritReady = false;
+}
+
+function nextCombatRng() {
+  if (campaignSeed == null || practice) return Math.random;
+  const seq = campaignCombatSeq++;
+  return seedRng(mixSeed(campaignSeed, 'combat:' + seq));
+}
+
+function recordCampaignAction(action) {
+  if (practice || campaignSeed == null) return;
+  campaignActionLog.push(action);
+}
+
 
 function applyGameParty(list) {
   appState.nftWallet.list = Array.isArray(list) ? list : [];
@@ -543,7 +572,36 @@ function showTownScreen() {
 }
 
 // ==================== BATTLE INITIALIZATION ====================
-function startBattle(mapId) {
+function requestMeritBegin(stage, tokenIds, loadouts) {
+  return new Promise((resolve, reject) => {
+    if (practice || window.parent === window) {
+      resolve({ seed: null, nfts: null });
+      return;
+    }
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      reject(new Error('merit begin timeout'));
+    }, 20000);
+    function onMsg(ev) {
+      const data = ev && ev.data;
+      if (!data || typeof data !== 'object') return;
+      if (ev.origin && ev.origin !== location.origin) return;
+      if (data.type === 'hopetown-merit-begun') {
+        clearTimeout(timer);
+        window.removeEventListener('message', onMsg);
+        resolve(data);
+      } else if (data.type === 'hopetown-merit-begin-fail') {
+        clearTimeout(timer);
+        window.removeEventListener('message', onMsg);
+        reject(new Error(data.message || data.error || 'merit begin failed'));
+      }
+    }
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: 'hopetown-merit-begin', stage, tokenIds, loadouts: loadouts || {} }, location.origin);
+  });
+}
+
+async function startBattle(mapId) {
   const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
   const map = parseMapGrid(mapDef);
   const units = [];
@@ -563,9 +621,43 @@ function startBattle(mapId) {
     return;
   }
 
+  resetCampaignTracking();
+  let serverNfts = null;
+  if (!practice) {
+    try {
+      // Deployment-screen weapon choice per character, so the server opens with the same gear.
+      const loadouts = {};
+      chosenSquad.forEach(tokenId => {
+        const nft = nftByTokenId(tokenId);
+        const key = nft ? chosenLoadoutKey(nft) : null;
+        if (key) loadouts[String(tokenId)] = key;
+      });
+      const begun = await requestMeritBegin(mapDef.order, chosenSquad.slice(), loadouts);
+      if (begun && begun.seed != null) {
+        campaignSeed = begun.seed >>> 0;
+        campaignCombatSeq = 0;
+        campaignActionLog = [];
+        formalMeritReady = true;
+        if (Array.isArray(begun.nfts) && begun.nfts.length) serverNfts = begun.nfts;
+      }
+    } catch (err) {
+      showToast((err && err.message) ? String(err.message) : 'merit begin failed');
+      return;
+    }
+  }
+
   chosenSquad.forEach((tokenId, idx) => {
     const slot = mapDef.playerSlots[idx];
-    const nft = nftByTokenId(tokenId);
+    const localNft = nftByTokenId(tokenId);
+    const serverNft = serverNfts ? serverNfts.find(n => String(n.tokenId) === String(tokenId)) : null;
+    const nft = serverNft
+      ? {
+          ...localNft,
+          ...serverNft,
+          classKey: serverNft.classKey || serverNft.classId || localNft.classKey,
+          tokenId: String(tokenId)
+        }
+      : localNft;
     const templateId = nft ? templateIdForClass(nft.classKey) : null;
     const tpl = templateId ? HERO_TEMPLATES[templateId] : null;
     if (!slot || !tpl || !nft) return;
@@ -587,7 +679,7 @@ function startBattle(mapId) {
   for (const eSpec of mapDef.enemies) {
     const tpl = ENEMY_TEMPLATES[eSpec.template];
     if (!tpl) continue;
-    units.push(createSouthEnemy(eSpec, tpl, mapDef.recLevel));
+    units.push(createSouthEnemy(seededEnemySpec(eSpec, tpl, campaignSeed), tpl, mapDef.recLevel));
   }
 
   appState.sortieCommitted=false;
@@ -761,6 +853,25 @@ async function showPhaseBanner(phase, turnNum) {
   el.classList.add('hidden');
 }
 
+/**
+ * Details-modal weapon swaps are only allowed while the player can decide
+ * (player phase, not mid-animation), so the server replay can place them in order.
+ */
+function modalEquipAllowed() {
+  if (appState.screen !== 'battle') return false;
+  if (appState.phase !== 'player' || appState.mode === 'busy' || appState.mode === 'ended') return false;
+  return true;
+}
+
+/** Record a details-modal swap as its own log entry; it does not use up the unit's action. */
+function recordModalEquip(unit, key) {
+  if (!unit || unit.faction !== 'player') return;
+  recordCampaignAction({ id: unit.id, equip: key });
+  if (pendingCampaignAction && pendingCampaignAction.id === unit.id) {
+    pendingCampaignAction.weaponKey = key;
+  }
+}
+
 /** Unit status modal: this NFT's small backpack (weapon name + durability) with equip-for-this-battle buttons. */
 function renderUnitModalPack(unit) {
   const box = document.getElementById('um-pack-box');
@@ -795,7 +906,9 @@ function renderUnitModalPack(unit) {
   box.classList.remove('hidden');
   box.querySelectorAll('.um-pack-equip').forEach(b => {
     b.addEventListener('click', () => {
+      if (!modalEquipAllowed()) return;
       if (equipSouthWeapon(unit, b.dataset.loadout)) {
+        recordModalEquip(unit, b.dataset.loadout);
         sound.uiSelect();
         openUnitModal(unit);
         updateCursorHud();
@@ -897,6 +1010,7 @@ function cancelSelectionToIdle() {
     appState.selectedUnit.y = appState.originPos.y;
     renderer.unitAnimOverrides.delete(appState.selectedUnit.id);
   }
+  pendingCampaignAction = null;
   appState.selectedUnit = null;
   appState.originPos = null;
   appState.moveRange = null;
@@ -939,6 +1053,8 @@ async function moveUnitAndOpenMenu(unit, destX, destY, path) {
   appState.previewPath = [];
 
   await animateUnitAlongPath(unit, path);
+  pendingCampaignAction = { id: unit.id, x: destX, y: destY };
+  if (unit.nftActiveKey) pendingCampaignAction.weaponKey = unit.nftActiveKey;
   appState.cursor = { x: destX, y: destY };
   appState.mode = 'action_menu';
   updateCursorHud();
@@ -948,6 +1064,15 @@ async function moveUnitAndOpenMenu(unit, destX, destY, path) {
 async function performHeal(caster,target){
   const amount=heal(caster,target);
   if(!amount)return;
+  if (caster.faction === 'player') {
+    if (!pendingCampaignAction || pendingCampaignAction.id !== caster.id) {
+      pendingCampaignAction = { id: caster.id, x: caster.x, y: caster.y };
+      if (caster.nftActiveKey) pendingCampaignAction.weaponKey = caster.nftActiveKey;
+    }
+    pendingCampaignAction.heal = target.id;
+    pendingCampaignAction.x = caster.x;
+    pendingCampaignAction.y = caster.y;
+  }
   commitSortie();
   hideActionMenu();
   appState.mode='busy';
@@ -1077,6 +1202,9 @@ function openPackMenu(unit) {
       if (isActive) return;
       if (equipSouthWeapon(unit, entry.key)) {
         sound.uiSelect();
+        if (pendingCampaignAction && pendingCampaignAction.id === unit.id) {
+          pendingCampaignAction.weaponKey = entry.key;
+        }
         showToast(`${pickText(unit.name)} ${t('nftEquipOk')} ${weaponLabel(entry.id)}`);
       }
       openActionMenu(unit, false);
@@ -1114,6 +1242,11 @@ function hideActionMenu() {
 
 function useUnitItem(unit, item) {
   hideActionMenu();
+  if (pendingCampaignAction && pendingCampaignAction.id === unit.id) {
+    pendingCampaignAction.item = item.id;
+    pendingCampaignAction.x = unit.x;
+    pendingCampaignAction.y = unit.y;
+  }
   item.uses = Math.max(0, item.uses - 1);
   if (item.id === 'salve') {
     const healAmt = Math.max(12, Math.round(unit.maxHp * 0.45));
@@ -1210,6 +1343,15 @@ function hideForecast() {
 // ==================== COMBAT EXECUTION (FULL CUT-IN OR FAST MAP) ====================
 async function executeCombatExchange(attacker, defender) {
   commitSortie();
+  if (attacker.faction === 'player') {
+    if (!pendingCampaignAction || pendingCampaignAction.id !== attacker.id) {
+      pendingCampaignAction = { id: attacker.id, x: attacker.x, y: attacker.y };
+      if (attacker.nftActiveKey) pendingCampaignAction.weaponKey = attacker.nftActiveKey;
+    }
+    pendingCampaignAction.target = defender.id;
+    pendingCampaignAction.x = attacker.x;
+    pendingCampaignAction.y = attacker.y;
+  }
   appState.mode = 'busy';
   hideForecast();
   hideActionMenu();
@@ -1219,7 +1361,7 @@ async function executeCombatExchange(attacker, defender) {
   const dTerr = TERRAINS[appState.map.tiles[defender.y][defender.x]] || TERRAINS.plain;
   const dist = manhattan(attacker.x, attacker.y, defender.x, defender.y);
 
-  const result = resolveCombat(attacker, defender, aTerr, dTerr, dist);
+  const result = resolveCombat(attacker, defender, aTerr, dTerr, dist, { rng: nextCombatRng() });
 
   if (appState.fullAnimations) {
     const bgUrl = dTerr.battleBg || appState.mapDef.battleBg;
@@ -1285,6 +1427,15 @@ async function playFastMapCombat(attacker, defender, result) {
 
 function finishUnitTurn(unit) {
   commitSortie();
+  if (unit && unit.faction === 'player' && pendingCampaignAction && pendingCampaignAction.id === unit.id) {
+    const act = { id: pendingCampaignAction.id, x: unit.x, y: unit.y };
+    if (pendingCampaignAction.weaponKey) act.weaponKey = pendingCampaignAction.weaponKey;
+    if (pendingCampaignAction.target) act.target = pendingCampaignAction.target;
+    if (pendingCampaignAction.heal) act.heal = pendingCampaignAction.heal;
+    if (pendingCampaignAction.item) act.item = pendingCampaignAction.item;
+    recordCampaignAction(act);
+  }
+  pendingCampaignAction = null;
   unit.acted = true;
   appState.selectedUnit = null;
   appState.originPos = null;
@@ -1390,7 +1541,8 @@ async function spawnReinforcementsForTurn(turnNum) {
       const moveType = CLASS_MOVE[tpl.classId]?.moveType || 'infantry';
       const pos = findFreeSpawnTile(rSpec.x, rSpec.y, moveType);
       if (!pos) continue;
-      const unit = createSouthEnemy({ ...rSpec, x: pos.x, y: pos.y }, tpl, appState.mapDef.recLevel);
+      const rSeeded = seededEnemySpec(rSpec, tpl, campaignSeed);
+      const unit = createSouthEnemy({ ...rSeeded, x: pos.x, y: pos.y }, tpl, appState.mapDef.recLevel);
       appState.units.push(unit);
       if (appState.fullAnimations) battlePlayer.preload([unit]);
       spawned.push(unit);
@@ -1498,7 +1650,12 @@ function triggerBattleEnd(isVictory) {
 
   if (isVictory && appState.mapDef) {
     if(window.parent!==window){
-      window.parent.postMessage({type: practice ? 'local-south-win' : 'hopetown-south-win'},location.origin);
+      window.parent.postMessage({
+        type: practice ? 'local-south-win' : 'hopetown-south-win',
+        actions: practice ? [] : campaignActionLog.slice(),
+        seed: campaignSeed,
+        stage: appState.mapDef.order
+      }, location.origin);
     }
     appState.clearedMaps.add(appState.mapDef.id);
     sound.playSfx('levelUp', 0.65);
@@ -1602,6 +1759,8 @@ async function handleTileClick(tx, ty) {
         appState.attackRange = null;
         appState.previewPath = [];
         await animateUnitAlongPath(unit, path);
+        pendingCampaignAction = { id: unit.id, x: unit.x, y: unit.y };
+        if (unit.nftActiveKey) pendingCampaignAction.weaponKey = unit.nftActiveKey;
         const targets = getAttackableTargetsFrom(unit, unit.x, unit.y, appState.units);
         appState.targetSet = new Set(targets.map(e => tileKey(e.x, e.y)));
         openForecast(unit, clickedUnit);
@@ -1957,6 +2116,9 @@ document.getElementById('btn-danger').addEventListener('click', () => {
 document.getElementById('btn-end-turn').addEventListener('click', () => {
   if (appState.phase === 'player' && appState.mode !== 'busy' && appState.mode !== 'ended') {
     sound.uiSelect();
+    // Allies still able to act mean the server will not start the enemy phase by itself.
+    const unacted = getLivingUnits(appState.units).some(u => u.faction === 'player' && !u.acted);
+    if (unacted) recordCampaignAction({ endTurn: true });
     startEnemyPhase();
   }
 });

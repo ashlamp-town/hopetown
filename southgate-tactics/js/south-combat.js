@@ -4,6 +4,7 @@ import {
   applyNftToUnit, equipLoadoutEntry, makeMainGameWeaponInstance
 } from './nft-loadout.js?v=light1';
 import { PROMOTION_BONUSES, critMultiplierFor } from '../lib/combat.js?v=light1';
+import { rng as seedRng, mixSeed as seedMix } from '../lib/seed-rng.js?v=light1';
 
 // Use town stats and durability for shared gear, with the tactics critical rate.
 // Keep enemy-only weapons (e.g. daggers) and their traits intact.
@@ -13,6 +14,26 @@ function southWeapon(weapon, id = weapon?.id, uses = weapon?.uses) {
   if (!shared) return weapon;
   shared.crit = WEAPONS[shared.id]?.crit ?? shared.crit;
   return shared;
+}
+
+/**
+ * Enemy templates with randomIronWeapons (stage 3 boss m3_boss) roll a weapon with
+ * Math.random when the map spec has no weaponId. In a formal campaign (seed from
+ * /v1/merit/begin) the roll comes from the campaign seed and the enemy id, so the
+ * server replay gets the same weapon. seed == null (local play) keeps Math.random.
+ * Keep in sync with ashlamp-server src/southgate-pve.js.
+ */
+export function seededEnemyWeaponId(seed, spec, template) {
+  if (seed == null || !spec || spec.weaponId) return null;
+  const list = template && template.randomIronWeapons;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const roll = seedRng(seedMix(seed >>> 0, 'enemy-weapon:' + spec.id))();
+  return list[Math.min(list.length - 1, Math.floor(roll * list.length))];
+}
+
+export function seededEnemySpec(spec, template, seed) {
+  const weaponId = seededEnemyWeaponId(seed, spec, template);
+  return weaponId ? { ...spec, weaponId } : spec;
 }
 
 export function createSouthEnemy(spec, template, fallbackLevel) {
