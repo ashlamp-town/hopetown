@@ -507,6 +507,27 @@ function renderTownHub() {
 
 let partySelectionPrimed = false;
 let campaignSeed = null;
+let currentCampaignId = null;
+
+// A victory is local. Only the parent can confirm the corresponding ledger entry.
+function renderMeritReceipt(status, amount) {
+  const zh = getLang() === 'zh';
+  const labels = {
+    waiting: zh ? '据点已克，功勋结算中' : 'Stronghold cleared. Merit pending.',
+    login: zh ? '战报已保留，请重新登录领取功勋' : 'Sign in again to claim merit.',
+    failed: zh ? '功勋未到账，请保留战报并联系管理员' : 'Merit unconfirmed. Keep this battle record for support.',
+    paid: t('victorySub') + ' +' + amount
+  };
+  const sub = document.getElementById('res-sub');
+  if (sub && Object.hasOwn(labels, status)) sub.textContent = labels[status] + ' · ' + t('fieldReturn');
+}
+window.addEventListener('message', event => {
+  const data = event.data;
+  if (event.origin !== location.origin || event.source !== window.parent || !currentCampaignId ||
+      !data || data.type !== 'hopetown-merit-status' || data.campaignId !== currentCampaignId ||
+      appState.mode !== 'ended' || (data.status === 'paid' && !Number.isFinite(data.amount))) return;
+  renderMeritReceipt(data.status, data.amount);
+});
 let campaignCombatSeq = 0;
 let campaignActionLog = [];
 let campaignBeginPending = null;
@@ -517,6 +538,7 @@ let pendingCampaignAction = null;
 function resetCampaignTracking() {
   pendingCampaignAction = null;
   campaignSeed = null;
+  currentCampaignId = null;
   campaignCombatSeq = 0;
   campaignActionLog = [];
   campaignBeginPending = null;
@@ -602,6 +624,7 @@ function requestMeritBegin(stage, tokenIds, loadouts) {
 }
 
 async function startBattle(mapId) {
+  if (campaignBeginPending) return;
   const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
   const map = parseMapGrid(mapDef);
   const units = [];
@@ -632,8 +655,10 @@ async function startBattle(mapId) {
         const key = nft ? chosenLoadoutKey(nft) : null;
         if (key) loadouts[String(tokenId)] = key;
       });
-      const begun = await requestMeritBegin(mapDef.order, chosenSquad.slice(), loadouts);
+      campaignBeginPending = requestMeritBegin(mapDef.order, chosenSquad.slice(), loadouts);
+      const begun = await campaignBeginPending;
       if (begun && begun.seed != null) {
+        currentCampaignId = begun.campaignId || null;
         campaignSeed = begun.seed >>> 0;
         campaignCombatSeq = 0;
         campaignActionLog = [];
@@ -643,6 +668,8 @@ async function startBattle(mapId) {
     } catch (err) {
       showToast((err && err.message) ? String(err.message) : 'merit begin failed');
       return;
+    } finally {
+      campaignBeginPending = null;
     }
   }
 
@@ -1643,6 +1670,7 @@ function triggerBattleEnd(isVictory) {
       window.parent.postMessage({
         type: practice ? 'local-south-win' : 'hopetown-south-win',
         actions: practice ? [] : campaignActionLog.slice(),
+        campaignId: currentCampaignId,
         seed: campaignSeed,
         stage: appState.mapDef.order
       }, location.origin);
@@ -1657,18 +1685,15 @@ function triggerBattleEnd(isVictory) {
   document.getElementById('res-crest').textContent = isVictory ? '☀' : '❖';
   document.getElementById('res-title').textContent = isVictory ? t('victoryTitle') : t('defeatTitle');
   document.getElementById('res-sub').textContent = isVictory ? t('victorySub') : t('defeatSub');
-  if(isVictory&&appState.award)document.getElementById('res-sub').textContent+=' +'+appState.award;
+  if(isVictory && practice && appState.award) document.getElementById('res-sub').textContent+=' +'+appState.award;
   document.getElementById('res-metrics').innerHTML = `
     <div class="res-metric-box"><span>${t('turnsUsed')}</span><strong>${appState.turn}</strong></div>
     <div class="res-metric-box"><span>${t('foesDefeated')}</span><strong>${appState.foesDefeated}</strong></div>
     <div class="res-metric-box"><span>${t('alliesRetreated')}</span><strong>${appState.alliesRetreated}</strong></div>
   `;
 
-  document.getElementById('res-sub').textContent+=' · '+t('fieldReturn');
-  const churchBtn=document.getElementById('res-church');
-  churchBtn.hidden=window.parent===window;
-  churchBtn.textContent=t('goChurch');
-  churchBtn.onclick=()=>exitToSouthGateMap(true);
+  if (isVictory && !practice && currentCampaignId) renderMeritReceipt('waiting');
+  else document.getElementById('res-sub').textContent+=' · '+t('fieldReturn');
   const idx = SOUTH_GATE_MAPS.findIndex(m => m.id === appState.mapDef.id);
   const nextMap = SOUTH_GATE_MAPS[idx + 1] || null;
   const nextBtn = document.getElementById('res-next-btn');
