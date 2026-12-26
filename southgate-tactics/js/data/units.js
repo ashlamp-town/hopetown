@@ -377,8 +377,7 @@ export const ENEMY_TEMPLATES = {
     battleSpriteClass: 'cavalier',
     battleSpriteSrc: '../assets/units/enemies/stand-bandit-cav-r.png',
     mapSprites: ['../assets/map/enemies/bandit-cav-0.png', '../assets/map/enemies/bandit-cav-1.png'],
-    factionTint: null, weaponId: 'copper_lance',
-    randomIronWeapons: ['copper_lance', 'iron_lance', 'copper_sword']
+    factionTint: null, weaponId: 'copper_lance'
   },
 
   // ===== 王国军 (Kingdom Army — Maps 4–6) =====
@@ -592,10 +591,7 @@ export function createUnitInstance(id, template, config) {
     promoted = false;
   }
 
-  let chosenWeaponId = config.weaponId || template.weaponId;
-  if (!config.weaponId && Array.isArray(template.randomIronWeapons) && template.randomIronWeapons.length > 0) {
-    chosenWeaponId = template.randomIronWeapons[Math.floor(Math.random() * template.randomIronWeapons.length)];
-  }
+  const chosenWeaponId = config.weaponId || template.weaponId;
   if (!chosenWeaponId) {
     chosenWeaponId = defaultWeaponForClassAndLevel(template.classId, level);
   }

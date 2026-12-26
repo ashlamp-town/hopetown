@@ -17,18 +17,13 @@ function southWeapon(weapon, id = weapon?.id, uses = weapon?.uses) {
 }
 
 /**
- * Enemy templates with randomIronWeapons (stage 3 boss m3_boss) roll a weapon with
- * Math.random when the map spec has no weaponId. In a formal campaign (seed from
- * /v1/merit/begin) the roll comes from the campaign seed and the enemy id, so the
- * server replay gets the same weapon. seed == null (local play) keeps Math.random.
+ * Enemy weapons are never random. The stage 3 boss m3_boss always uses its template
+ * weaponId (copper_lance), in formal campaigns and in local play alike.
+ * Kept as a no-op so callers and the server replay stay in sync.
  * Keep in sync with ashlamp-server src/southgate-pve.js.
  */
 export function seededEnemyWeaponId(seed, spec, template) {
-  if (seed == null || !spec || spec.weaponId) return null;
-  const list = template && template.randomIronWeapons;
-  if (!Array.isArray(list) || list.length === 0) return null;
-  const roll = seedRng(seedMix(seed >>> 0, 'enemy-weapon:' + spec.id))();
-  return list[Math.min(list.length - 1, Math.floor(roll * list.length))];
+  return null;
 }
 
 export function seededEnemySpec(spec, template, seed) {
@@ -40,7 +35,7 @@ export function createSouthEnemy(spec, template, fallbackLevel) {
   const unit = createUnitInstance(spec.id, template, {
     ...spec, faction: 'enemy', level: spec.level ?? fallbackLevel
   });
-  // Explicit ids can also be town-only equipment. Use the rolled id for random loadouts.
+  // Explicit ids can also be town-only equipment.
   unit.weapon = southWeapon(unit.weapon, spec.weaponId || unit.weapon.id, null);
   return unit;
 }
