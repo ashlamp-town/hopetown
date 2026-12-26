@@ -1,5 +1,5 @@
 import {Table,DT,rooms} from './model.js';
-import {Painter} from './art.js';
+import {Painter} from './art.js?v=20261223s';
 
 // Store just one pre-shot state and the exact input ticks, never a video feed.
 export class Highlight {

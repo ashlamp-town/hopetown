@@ -5,9 +5,11 @@
  * Iron / Copper / Steel / Silver / Killer / Slayer weapons, and all 5 human enemy factions.
  */
 
-import { PROMOTION_BONUSES } from '../../lib/combat.js?v=20261218a';
+import { PROMOTION_BONUSES } from '../../lib/combat.js?v=light1';
 
+import {staffCatalog,lightBook} from '../../lib/magic.js?v=light1';
 export const CLASS_MOVE = {
+  priest: {mov:5,moveType:'infantry'},
   cavalier: { mov: 7, moveType: 'cavalry' },
   sword:    { mov: 6, moveType: 'infantry' },
   thief:    { mov: 6, moveType: 'infantry' },
@@ -20,6 +22,7 @@ export const CLASS_MOVE = {
  * Main-game exact class bases & per-level growth percentages (Lv.1..40 curve).
  */
 export const CLASS_CURVE = {
+  priest: {base:{maxHp:16,str:0,skl:5,spd:5,lck:7,def:1,con:5},growth:{maxHp:60,str:0,skl:45,spd:40,lck:60,def:20}},
   sword:    { base: { maxHp: 18, str: 5, skl: 7, spd: 8, lck: 5, def: 3, con: 7  }, growth: { maxHp: 70, str: 40, skl: 60, spd: 60, lck: 55, def: 20 } },
   archer:   { base: { maxHp: 18, str: 5, skl: 6, spd: 5, lck: 4, def: 4, con: 6  }, growth: { maxHp: 75, str: 50, skl: 50, spd: 40, lck: 40, def: 20 } },
   armor:    { base: { maxHp: 22, str: 6, skl: 3, spd: 2, lck: 2, def: 9, con: 11 }, growth: { maxHp: 90, str: 40, skl: 30, spd: 30, lck: 35, def: 55 } },
@@ -29,6 +32,7 @@ export const CLASS_CURVE = {
 };
 
 export const WEAPONS = {
+  ...staffCatalog,light_book:lightBook,
   // Iron Tier (Lv.1–10)
   iron_sword:   { id: 'iron_sword',   name: { zh: '铁剑', en: 'Iron Sword' },     type: 'sword',  mt: 5,  hit: 90, crit: 5,  wt: 5,  minRange: 1, maxRange: 1, maxUses: 40 },
   sun_blade:    { id: 'sun_blade',    name: { zh: '太阳纹铁剑', en: 'Sun Blade' }, type: 'sword',  mt: 6,  hit: 92, crit: 8,  wt: 5,  minRange: 1, maxRange: 1, maxUses: 40 },
@@ -187,16 +191,23 @@ export function computeClassStatsAtLevel(classId, level, { includePromoAt20 = tr
   };
 }
 
+const cleric = {
+  classId:'priest', name:{zh:'牧师',en:'Priest'},weaponId:'wood_staff',
+  portrait:'../assets/units/mug-priest.webp',battleSpriteClass:'priest',
+  battleSpriteSrc:'../assets/units/stand-priest-r.webp',
+  mapSprites:['../assets/map/units/priest-0.webp','../assets/map/units/priest-1.webp']
+};
 export const HERO_TEMPLATES = {
+  chaplain: {...cleric,templateId:'chaplain',isHero:true,accent:'#64c89d'},
   leo: {
     templateId: 'leo',
     isHero: true,
     name: { zh: '里奥·沃恩', en: 'Leo Vaughn' },
     classId: 'sword',
     accent: '#f09438',
-    portrait: 'assets/units/heroes/mug-sword.webp',
+    portrait: '../assets/units/mug-sword.webp',
     battleSpriteClass: 'sword',
-    mapSprites: ['assets/map/units/sword-0.webp', 'assets/map/units/sword-1.webp'],
+    mapSprites: ['../assets/map/units/sword-0.webp', '../assets/map/units/sword-1.webp'],
     level: 3,
     weaponId: 'sun_blade',
     carriedItem: {
@@ -214,9 +225,9 @@ export const HERO_TEMPLATES = {
     name: { zh: '希尔薇·卡伦', en: 'Sylvie Cullen' },
     classId: 'archer',
     accent: '#d8e4f2',
-    portrait: 'assets/units/heroes/mug-archer.webp',
+    portrait: '../assets/units/mug-archer.webp',
     battleSpriteClass: 'archer',
-    mapSprites: ['assets/map/units/archer-0.webp', 'assets/map/units/archer-1.webp'],
+    mapSprites: ['../assets/map/units/archer-0.webp', '../assets/map/units/archer-1.webp'],
     level: 3,
     weaponId: 'iron_bow',
     carriedItem: {
@@ -234,9 +245,9 @@ export const HERO_TEMPLATES = {
     name: { zh: '玛尔塔·格雷', en: 'Marta Grey' },
     classId: 'armor',
     accent: '#d44b79',
-    portrait: 'assets/units/heroes/mug-armor.webp',
+    portrait: '../assets/units/mug-armor.webp',
     battleSpriteClass: 'armor',
-    mapSprites: ['assets/map/units/armor-0.webp', 'assets/map/units/armor-1.webp'],
+    mapSprites: ['../assets/map/units/armor-0.webp', '../assets/map/units/armor-1.webp'],
     level: 3,
     weaponId: 'iron_lance',
     carriedItem: {
@@ -254,9 +265,9 @@ export const HERO_TEMPLATES = {
     name: { zh: '西奥多·维兰', en: 'Theodore Velan' },
     classId: 'cavalier',
     accent: '#9b6be0',
-    portrait: 'assets/units/heroes/mug-cavalier.webp',
+    portrait: '../assets/units/mug-cavalier.webp',
     battleSpriteClass: 'cavalier',
-    mapSprites: ['assets/map/units/cavalier-0.webp', 'assets/map/units/cavalier-1.webp'],
+    mapSprites: ['../assets/map/units/cavalier-0.webp', '../assets/map/units/cavalier-1.webp'],
     level: 3,
     weaponId: 'iron_lance',
     carriedItem: {
@@ -274,9 +285,9 @@ export const HERO_TEMPLATES = {
     name: { zh: '妮可·帕克', en: 'Nicole Park' },
     classId: 'thief',
     accent: '#c84b4b',
-    portrait: 'assets/units/heroes/mug-thief.webp',
+    portrait: '../assets/units/mug-thief.webp',
     battleSpriteClass: 'thief',
-    mapSprites: ['assets/map/units/thief-0.webp', 'assets/map/units/thief-1.webp'],
+    mapSprites: ['../assets/map/units/thief-0.webp', '../assets/map/units/thief-1.webp'],
     level: 3,
     weaponId: 'twin_daggers',
     carriedItem: {
@@ -294,9 +305,9 @@ export const HERO_TEMPLATES = {
     name: { zh: '巴顿·铁松', en: 'Barton Ironpine' },
     classId: 'fighter',
     accent: '#76a05b',
-    portrait: 'assets/units/heroes/mug-fighter.webp',
+    portrait: '../assets/units/mug-fighter.webp',
     battleSpriteClass: 'fighter',
-    mapSprites: ['assets/map/units/fighter-0.webp', 'assets/map/units/fighter-1.webp'],
+    mapSprites: ['../assets/map/units/fighter-0.webp', '../assets/map/units/fighter-1.webp'],
     level: 3,
     weaponId: 'iron_axe',
     carriedItem: {
@@ -311,59 +322,61 @@ export const HERO_TEMPLATES = {
 };
 
 export const ENEMY_TEMPLATES = {
+  field_priest:{...cleric, name:{zh:'随军牧师',en:'Field Priest'},factionKey:'factionKingdom',factionColor:'#cb3549'},
+  field_bishop:{...cleric, name:{zh:'亲卫主教',en:'Guard Bishop'},factionKey:'factionRegent',factionColor:'#962848'},
   // ===== 山贼 (Bandits — Maps 1–3) =====
   bandit_axe: {
     name: { zh: '山贼斧手', en: 'Bandit Axeman' },
     factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'fighter',
-    portrait: 'assets/units/portraits/bandit-axe.png',
+    portrait: '../assets/units/portraits/bandit-axe.png',
     battleSpriteClass: 'fighter',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
-    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-axe-0.png', '../assets/map/enemies/bandit-axe-1.png'],
     factionTint: null, weaponId: 'iron_axe'
   },
   bandit_sword: {
     name: { zh: '山贼剑士', en: 'Bandit Bladesman' },
     factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'sword',
-    portrait: 'assets/units/portraits/bandit-sword.png',
+    portrait: '../assets/units/portraits/bandit-sword.png',
     battleSpriteClass: 'sword',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-sword-r.png',
-    mapSprites: ['assets/map/enemies/bandit-sword-0.png', 'assets/map/enemies/bandit-sword-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-sword-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-sword-0.png', '../assets/map/enemies/bandit-sword-1.png'],
     factionTint: null, weaponId: 'iron_sword'
   },
   bandit_bow: {
     name: { zh: '山贼弓手', en: 'Bandit Archer' },
     factionKey: 'factionBandit', factionColor: '#c94a38', classId: 'archer',
-    portrait: 'assets/units/portraits/bandit-bow.png',
+    portrait: '../assets/units/portraits/bandit-bow.png',
     battleSpriteClass: 'archer',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-bow-r.png',
-    mapSprites: ['assets/map/enemies/bandit-bow-0.png', 'assets/map/enemies/bandit-bow-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-bow-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-bow-0.png', '../assets/map/enemies/bandit-bow-1.png'],
     factionTint: null, weaponId: 'iron_bow'
   },
   bandit_scout_boss: {
     name: { zh: '山贼哨长·雷克', en: 'Bandit Lookout Reck' },
     factionKey: 'factionBandit', factionColor: '#d93829', classId: 'fighter', isBoss: true,
-    portrait: 'assets/units/portraits/bandit-axe.png',
+    portrait: '../assets/units/portraits/bandit-axe.png',
     battleSpriteClass: 'fighter',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
-    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-axe-0.png', '../assets/map/enemies/bandit-axe-1.png'],
     factionTint: null, weaponId: 'iron_axe'
   },
   bandit_boss: {
     name: { zh: '林道匪首·巴克', en: 'Bandit Boss Buck' },
     factionKey: 'factionBandit', factionColor: '#d93829', classId: 'fighter', isBoss: true,
-    portrait: 'assets/units/portraits/bandit-axe.png',
+    portrait: '../assets/units/portraits/bandit-axe.png',
     battleSpriteClass: 'fighter',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-axe-r.png',
-    mapSprites: ['assets/map/enemies/bandit-axe-0.png', 'assets/map/enemies/bandit-axe-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-axe-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-axe-0.png', '../assets/map/enemies/bandit-axe-1.png'],
     factionTint: null, weaponId: 'copper_axe'
   },
   bandit_knight_boss: {
     name: { zh: '石门匪首·铁骑', en: 'Stonegate Iron Rider' },
     factionKey: 'factionBandit', factionColor: '#d93829', classId: 'cavalier', isBoss: true,
-    portrait: 'assets/units/portraits/bandit-cav.png',
+    portrait: '../assets/units/portraits/bandit-cav.png',
     battleSpriteClass: 'cavalier',
-    battleSpriteSrc: 'assets/units/enemies/stand-bandit-cav-r.png',
-    mapSprites: ['assets/map/enemies/bandit-cav-0.png', 'assets/map/enemies/bandit-cav-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bandit-cav-r.png',
+    mapSprites: ['../assets/map/enemies/bandit-cav-0.png', '../assets/map/enemies/bandit-cav-1.png'],
     factionTint: null, weaponId: 'copper_lance',
     randomIronWeapons: ['copper_lance', 'iron_lance', 'copper_sword']
   },
@@ -372,55 +385,55 @@ export const ENEMY_TEMPLATES = {
   kingdom_cavalier: {
     name: { zh: '王国军枪骑兵', en: 'Royal Outrider' },
     factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'cavalier',
-    portrait: 'assets/units/portraits/kingdom-cav.png',
+    portrait: '../assets/units/portraits/kingdom-cav.png',
     battleSpriteClass: 'cavalier',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-cav-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-cav-0.png', 'assets/map/enemies/kingdom-cav-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-cav-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-cav-0.png', '../assets/map/enemies/kingdom-cav-1.png'],
     factionTint: null, weaponId: 'steel_lance'
   },
   kingdom_armor: {
     name: { zh: '王国军盾兵', en: 'Royal Shieldguard' },
     factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'armor',
-    portrait: 'assets/units/portraits/kingdom-armor.png',
+    portrait: '../assets/units/portraits/kingdom-armor.png',
     battleSpriteClass: 'armor',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-armor-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-armor-0.png', 'assets/map/enemies/kingdom-armor-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-armor-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-armor-0.png', '../assets/map/enemies/kingdom-armor-1.png'],
     factionTint: null, weaponId: 'steel_lance'
   },
   kingdom_axe: {
     name: { zh: '王国军战斧兵', en: 'Royal Axeguard' },
     factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'fighter',
-    portrait: 'assets/units/portraits/kingdom-axe.png',
+    portrait: '../assets/units/portraits/kingdom-axe.png',
     battleSpriteClass: 'fighter',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-axe-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-axe-0.png', 'assets/map/enemies/kingdom-axe-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-axe-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-axe-0.png', '../assets/map/enemies/kingdom-axe-1.png'],
     factionTint: null, weaponId: 'steel_axe'
   },
   kingdom_bow: {
     name: { zh: '王国军弩弓手', en: 'Royal Marksman' },
     factionKey: 'factionKingdom', factionColor: '#b93b47', classId: 'archer',
-    portrait: 'assets/units/portraits/kingdom-bow.png',
+    portrait: '../assets/units/portraits/kingdom-bow.png',
     battleSpriteClass: 'archer',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-bow-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-bow-0.png', 'assets/map/enemies/kingdom-bow-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-bow-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-bow-0.png', '../assets/map/enemies/kingdom-bow-1.png'],
     factionTint: null, weaponId: 'steel_bow'
   },
   kingdom_boss: {
     name: { zh: '巡骑队长·霍尔德', en: 'Patrol Captain Hold' },
     factionKey: 'factionKingdom', factionColor: '#cf2b3b', classId: 'cavalier', isBoss: true,
-    portrait: 'assets/units/portraits/kingdom-cav.png',
+    portrait: '../assets/units/portraits/kingdom-cav.png',
     battleSpriteClass: 'cavalier',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-cav-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-cav-0.png', 'assets/map/enemies/kingdom-cav-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-cav-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-cav-0.png', '../assets/map/enemies/kingdom-cav-1.png'],
     factionTint: null, weaponId: 'steel_lance'
   },
   kingdom_axe_boss: {
     name: { zh: '边防钢斧将·哈伦', en: 'Frontier Axe Captain Haren' },
     factionKey: 'factionKingdom', factionColor: '#cf2b3b', classId: 'fighter', isBoss: true,
-    portrait: 'assets/units/portraits/kingdom-axe.png',
+    portrait: '../assets/units/portraits/kingdom-axe.png',
     battleSpriteClass: 'fighter',
-    battleSpriteSrc: 'assets/units/enemies/stand-kingdom-axe-r.png',
-    mapSprites: ['assets/map/enemies/kingdom-axe-0.png', 'assets/map/enemies/kingdom-axe-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-kingdom-axe-r.png',
+    mapSprites: ['../assets/map/enemies/kingdom-axe-0.png', '../assets/map/enemies/kingdom-axe-1.png'],
     factionTint: null, weaponId: 'silver_axe'
   },
 
@@ -428,28 +441,28 @@ export const ENEMY_TEMPLATES = {
   bounty_thief: {
     name: { zh: '赏金猎人·潜伏者', en: 'Bounty Stalker' },
     factionKey: 'factionBounty', factionColor: '#c45e29', classId: 'thief',
-    portrait: 'assets/units/portraits/bounty-thief.png',
+    portrait: '../assets/units/portraits/bounty-thief.png',
     battleSpriteClass: 'thief',
-    battleSpriteSrc: 'assets/units/enemies/stand-bounty-thief-r.png',
-    mapSprites: ['assets/map/enemies/bounty-thief-0.png', 'assets/map/enemies/bounty-thief-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bounty-thief-r.png',
+    mapSprites: ['../assets/map/enemies/bounty-thief-0.png', '../assets/map/enemies/bounty-thief-1.png'],
     factionTint: null, weaponId: 'steel_dagger'
   },
   bounty_bow: {
     name: { zh: '赏金猎人·狙手', en: 'Bounty Deadeye' },
     factionKey: 'factionBounty', factionColor: '#c45e29', classId: 'archer',
-    portrait: 'assets/units/portraits/bounty-bow.png',
+    portrait: '../assets/units/portraits/bounty-bow.png',
     battleSpriteClass: 'archer',
-    battleSpriteSrc: 'assets/units/enemies/stand-bounty-bow-r.png',
-    mapSprites: ['assets/map/enemies/bounty-bow-0.png', 'assets/map/enemies/bounty-bow-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bounty-bow-r.png',
+    mapSprites: ['../assets/map/enemies/bounty-bow-0.png', '../assets/map/enemies/bounty-bow-1.png'],
     factionTint: null, weaponId: 'steel_bow'
   },
   bounty_boss: {
     name: { zh: '赏金首领·黑羽罗伊', en: 'Bounty Chief Roy' },
     factionKey: 'factionBounty', factionColor: '#d4491d', classId: 'thief', isBoss: true,
-    portrait: 'assets/units/portraits/bounty-thief.png',
+    portrait: '../assets/units/portraits/bounty-thief.png',
     battleSpriteClass: 'thief',
-    battleSpriteSrc: 'assets/units/enemies/stand-bounty-thief-r.png',
-    mapSprites: ['assets/map/enemies/bounty-thief-0.png', 'assets/map/enemies/bounty-thief-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-bounty-thief-r.png',
+    mapSprites: ['../assets/map/enemies/bounty-thief-0.png', '../assets/map/enemies/bounty-thief-1.png'],
     factionTint: null, weaponId: 'silver_dagger'
   },
 
@@ -458,40 +471,40 @@ export const ENEMY_TEMPLATES = {
     name: { zh: '黑衣死士', en: 'Black-Clad Assassin' },
     factionKey: 'factionAssassin', factionColor: '#7a3ec9', classId: 'sword',
     traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3 },
-    portrait: 'assets/units/portraits/assassin-blade.png',
+    portrait: '../assets/units/portraits/assassin-blade.png',
     battleSpriteClass: 'sword',
-    battleSpriteSrc: 'assets/units/enemies/stand-assassin-blade-r.png',
-    mapSprites: ['assets/map/enemies/assassin-blade-0.png', 'assets/map/enemies/assassin-blade-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-assassin-blade-r.png',
+    mapSprites: ['../assets/map/enemies/assassin-blade-0.png', '../assets/map/enemies/assassin-blade-1.png'],
     factionTint: null, weaponId: 'shadow_blade'
   },
   assassin_bow: {
     name: { zh: '黑衣暗箭手', en: 'Black-Clad Marksman' },
     factionKey: 'factionAssassin', factionColor: '#7a3ec9', classId: 'archer',
     traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 2 },
-    portrait: 'assets/units/portraits/assassin-bow.png',
+    portrait: '../assets/units/portraits/assassin-bow.png',
     battleSpriteClass: 'archer',
-    battleSpriteSrc: 'assets/units/enemies/stand-assassin-bow-r.png',
-    mapSprites: ['assets/map/enemies/assassin-bow-0.png', 'assets/map/enemies/assassin-bow-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-assassin-bow-r.png',
+    mapSprites: ['../assets/map/enemies/assassin-bow-0.png', '../assets/map/enemies/assassin-bow-1.png'],
     factionTint: null, weaponId: 'silver_bow'
   },
   assassin_boss: {
     name: { zh: '暗银面具死士·影刃', en: 'Silver-Mask Shadowblade' },
     factionKey: 'factionAssassin', factionColor: '#9146ff', classId: 'sword', isBoss: true,
     traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3, critBonus: 6 },
-    portrait: 'assets/units/portraits/assassin-boss.png',
+    portrait: '../assets/units/portraits/assassin-boss.png',
     battleSpriteClass: 'sword',
-    battleSpriteSrc: 'assets/units/enemies/stand-assassin-boss-r.png',
-    mapSprites: ['assets/map/enemies/assassin-boss-0.png', 'assets/map/enemies/assassin-boss-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-assassin-boss-r.png',
+    mapSprites: ['../assets/map/enemies/assassin-boss-0.png', '../assets/map/enemies/assassin-boss-1.png'],
     factionTint: null, weaponId: 'killer_sword'
   },
   assassin_finale_boss: {
     name: { zh: '暗银面具统领·幽枭', en: 'Silver-Mask Commander Owl' },
     factionKey: 'factionAssassin', factionColor: '#9146ff', classId: 'sword', isBoss: true,
     traitId: 'wind_step', traitBonus: { mov: 1, asBonus: 3, critBonus: 8 },
-    portrait: 'assets/units/portraits/assassin-boss.png',
+    portrait: '../assets/units/portraits/assassin-boss.png',
     battleSpriteClass: 'sword',
-    battleSpriteSrc: 'assets/units/enemies/stand-assassin-boss-r.png',
-    mapSprites: ['assets/map/enemies/assassin-boss-0.png', 'assets/map/enemies/assassin-boss-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-assassin-boss-r.png',
+    mapSprites: ['../assets/map/enemies/assassin-boss-0.png', '../assets/map/enemies/assassin-boss-1.png'],
     factionTint: null, weaponId: 'killer_sword'
   },
 
@@ -499,37 +512,37 @@ export const ENEMY_TEMPLATES = {
   regent_armor: {
     name: { zh: '摄政亲卫重甲', en: "Regent's Guard Armor" },
     factionKey: 'factionRegent', factionColor: '#a8223a', classId: 'armor',
-    portrait: 'assets/units/portraits/regent-armor.png',
+    portrait: '../assets/units/portraits/regent-armor.png',
     battleSpriteClass: 'armor',
-    battleSpriteSrc: 'assets/units/enemies/stand-regent-armor-r.png',
-    mapSprites: ['assets/map/enemies/regent-armor-0.png', 'assets/map/enemies/regent-armor-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-regent-armor-r.png',
+    mapSprites: ['../assets/map/enemies/regent-armor-0.png', '../assets/map/enemies/regent-armor-1.png'],
     factionTint: null, weaponId: 'silver_lance'
   },
   regent_cavalier: {
     name: { zh: '摄政亲卫枪骑', en: "Regent's Guard Rider" },
     factionKey: 'factionRegent', factionColor: '#a8223a', classId: 'cavalier',
-    portrait: 'assets/units/portraits/regent-cav.png',
+    portrait: '../assets/units/portraits/regent-cav.png',
     battleSpriteClass: 'cavalier',
-    battleSpriteSrc: 'assets/units/enemies/stand-regent-cav-r.png',
-    mapSprites: ['assets/map/enemies/regent-cav-0.png', 'assets/map/enemies/regent-cav-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-regent-cav-r.png',
+    mapSprites: ['../assets/map/enemies/regent-cav-0.png', '../assets/map/enemies/regent-cav-1.png'],
     factionTint: null, weaponId: 'silver_lance'
   },
   regent_shield_boss: {
     name: { zh: '亲卫盾将·加文', en: 'Guard Warden Gavin' },
     factionKey: 'factionRegent', factionColor: '#c9184a', classId: 'armor', isBoss: true,
-    portrait: 'assets/units/portraits/regent-armor.png',
+    portrait: '../assets/units/portraits/regent-armor.png',
     battleSpriteClass: 'armor',
-    battleSpriteSrc: 'assets/units/enemies/stand-regent-armor-r.png',
-    mapSprites: ['assets/map/enemies/regent-armor-0.png', 'assets/map/enemies/regent-armor-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-regent-armor-r.png',
+    mapSprites: ['../assets/map/enemies/regent-armor-0.png', '../assets/map/enemies/regent-armor-1.png'],
     factionTint: null, weaponId: 'silver_lance'
   },
   regent_boss: {
     name: { zh: '亲卫百夫长·卡尔文', en: 'Guard Centurion Calvin' },
     factionKey: 'factionRegent', factionColor: '#c9184a', classId: 'armor', isBoss: true,
-    portrait: 'assets/units/portraits/regent-boss.png',
+    portrait: '../assets/units/portraits/regent-boss.png',
     battleSpriteClass: 'armor',
-    battleSpriteSrc: 'assets/units/enemies/stand-regent-boss-r.png',
-    mapSprites: ['assets/map/enemies/regent-boss-0.png', 'assets/map/enemies/regent-boss-1.png'],
+    battleSpriteSrc: '../assets/units/enemies/stand-regent-boss-r.png',
+    mapSprites: ['../assets/map/enemies/regent-boss-0.png', '../assets/map/enemies/regent-boss-1.png'],
     factionTint: null, weaponId: 'killer_lance'
   }
 };
@@ -614,7 +627,7 @@ export function createUnitInstance(id, template, config) {
     portrait: template.portrait,
     battleSpriteClass: template.battleSpriteClass || template.classId,
     battleSpriteSrc: template.battleSpriteSrc || null,
-    mapSprites: template.mapSprites || [`assets/map/units/${template.classId}-0.webp`, `assets/map/units/${template.classId}-1.webp`],
+    mapSprites: template.mapSprites || [`../assets/map/units/${template.classId}-0.webp`, `../assets/map/units/${template.classId}-1.webp`],
     factionTint: template.factionTint || null,
     carriedItem: template.carriedItem || null,
     goal: template.goal || null,
@@ -633,3 +646,4 @@ export function createUnitInstance(id, template, config) {
     escaped: false
   };
 }
+

@@ -1,9 +1,9 @@
-import {drawSideCart} from './cart.js?v=20261218a';
-import {pickText,t} from '../i18n.js?v=20261218a';
-import {sound} from '../engine/audio.js?v=20261218a';
-import {poses} from '../../assets/motion/poses.js?v=20261218a';
-import {plan,actor,reaction,ease} from './duelMotion.js?v=20261218a';
-import {atmosphere,ground,dust,trails,impact,captions} from './duelFx.js?v=20261218a';
+import {drawSideCart} from './cart.js?v=20261223s';
+import {pickText,t} from '../i18n.js?v=light1';
+import {sound} from '../engine/audio.js?v=20261223s';
+import {poses} from '../../assets/motion/poses.js?v=20261223s';
+import {plan,actor,reaction,ease} from './duelMotion.js?v=light1';
+import {atmosphere,ground,dust,trails,impact,captions} from './duelFx.js?v=light1';
 
 const images=new Map();
 function load(src){
@@ -15,31 +15,31 @@ function load(src){
   }
   return images.get(src);
 }
-const atlas='assets/ui/duel-landscapes.png';
+const atlas='../assets/ui/duel-landscapes.webp';
 function motionKey(unit){
   const cls=unit.battleSpriteClass||unit.classId;
   const key=unit.battleSpriteSrc?.split('/').pop().replace(/^stand-|-[lr]\.png$/g,'')||cls;
   return poses[key]?key:cls;
 }
-const motionSheet=key=>load('assets/motion/'+key+'.webp');
+const motionSheet=key=>key==='priest'?Promise.resolve(null):load('assets/motion/'+key+'.webp');
 async function fighter(unit,stats){
   const cls=unit.battleSpriteClass||unit.classId,dir=unit.faction==='player'?-1:1;
   const key=motionKey(unit),pack=poses[key];
   const img=await motionSheet(key);
-  const fallback=img?null:await load(unit.battleSpriteSrc||'assets/units/heroes/stand-'+cls+'-r.webp');
+  const fallback=img?null:await load(unit.battleSpriteSrc||'../assets/units/stand-'+cls+'-r.webp');
   const prefix=dir===1?'left':'right';
   return {unit,cls,stats,dir,home:416-dir*202,cart:unit.weapon?.id==='arena_cart',hp:unit.hp,maxHp:unit.maxHp,img,fallback,...pack,
     bar:document.getElementById('bs-'+prefix+'-hp-bar'),num:document.getElementById('bs-'+prefix+'-hp-num')};
 }
 function drawUnit(g,f,p,Y,ghost=false,released=false){
   if(p.alpha<.01)return;
-  const [sx,sy,w,h,ax]=f.frames[p.i];
+  const [sx,sy,w,h,ax]=f.frames?.[p.i]||[];
   g.save();g.globalAlpha=p.alpha;g.translate(Math.round(p.x),Math.round(Y+p.y));
   g.scale(f.dir,1);g.rotate(p.tilt);
   if(p.flash)g.filter='brightness(2.1) saturate(.69)';
   if(!p.flash&&f.unit.side==='R')g.filter='hue-rotate(-17deg) saturate(1.11)';
   if(f.img)g.drawImage(f.img,sx,sy,w,h,-ax,-h,w,h);
-  else if(f.fallback)g.drawImage(f.fallback,-130,-248,260,260);
+  else if(f.fallback)g.drawImage(f.fallback,-130,-258,260,260);
   g.restore();
   if(f.cart&&!ghost){
     g.save();g.globalAlpha=p.alpha;
@@ -78,7 +78,21 @@ function paint(g,s,m,t){
   }
   drawUnit(g,b,q,Y);
   drawUnit(g,a,p,Y,false,t>=wind);
-  trails(g,m,t,p,Y,seed);
+  if(k==='priest'){
+    const d=Math.min(1,Math.max(0,(t-wind)/(hit-wind)));
+    const x=a.home+dir*62,y=Y-146,tx=b.home+(e.hit?0:dir*104);
+    g.save(); g.globalAlpha=charge;g.globalCompositeOperation='lighter';
+    g.strokeStyle='#ffce57';g.fillStyle='#fff8b4';g.shadowColor='#ffd05a';g.shadowBlur=15;
+    g.translate(x,y);g.rotate(t*.004*dir);
+    for(let j=0;j<8;j++){g.rotate(Math.PI/4);g.fillRect(20,0,11,2)}
+    g.beginPath();g.arc(0,0,24,0,Math.PI*2);g.stroke();g.rotate(-t*.004*dir);
+    if(t>=wind){
+      const l=(tx-x)*d;
+      g.lineWidth=c?12:5;g.beginPath();g.moveTo(0,0);g.lineTo(l,0);g.stroke();
+      g.fillRect(l-3,-29,6,58);g.fillRect(l-17,-8,34,5);
+    }
+    g.restore();
+  }else trails(g,m,t,p,Y,seed);
   impact(g,m,t,Y,seed);
   g.restore();
   if(c&&h>=0&&h<66&&e.hit){
@@ -90,7 +104,7 @@ function tick(m,prev,t){
   const {e,a,b,c,shot,wind,hit,release}=m;
   const at=n=>prev<n&&t>=n;
   if(c&&at(0))sound.playSfx('critGlint',.57);
-  if(shot&&at(31))sound.playSfx('bowDraw',.48);
+  if(shot&&at(31))sound.playSfx(m.k==='priest'?'critGlint':'bowDraw',.48);
   if(!shot&&at(wind))sound.playStepForMoveType(a.unit.moveType);
   if(at(shot?wind:hit-93))sound.playSwingForWeapon(e.weaponType);
   if(at(hit)){

@@ -1,4 +1,4 @@
-import {normalizeAccount} from './rules.js?v=20261218a';
+import {normalizeAccount} from './rules.js?v=arena6';
 
 const MATCH_STORAGE_KEY='ht-ranked-10v10-match';
 const AUTHORITY_SESSION_KEY='ashlamp-authority-session-v1';
@@ -86,6 +86,7 @@ async function post(data,authToken=null){
   return packet;
 }
 
+export const fetchLocks=token=>post({type:'locks'},token);
 export async function fetchArenaStats(){
   try{
     return await post({type:'stats'});

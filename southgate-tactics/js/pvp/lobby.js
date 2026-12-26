@@ -1,16 +1,16 @@
-import {pickText as txt} from '../i18n.js?v=20261218a';
-import {HERO_TEMPLATES} from '../data/units.js?v=20261218a';
-import {maps,rotation} from '../data/pvpMaps.js?v=20261218a';
-import {templateIdForClass} from '../nft-roster.js?v=20261218a';
+import {pickText as txt} from '../i18n.js?v=20261223s';
+import {HERO_TEMPLATES} from '../data/units.js?v=20261223s';
+import {maps,rotation} from '../data/pvpMaps.js?v=20261223s';
+import {templateIdForClass} from '../nft-roster.js?v=20261223s';
 import {
   buildLoadout,
   groupRosterByClass,
   isNftDowned,
   mainGameWeapon,
   nftCanUseWeapon
-} from '../nft-loadout.js?v=20261218a';
-import {CAPACITY,SQUAD_SIZE} from './rules.js?v=20261218a';
-import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=20261218a';
+} from '../nft-loadout.js?v=20261223s';
+import {CAPACITY,SQUAD_SIZE} from './rules.js?v=arena6';
+import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=arena6';
 
 function defaultWeaponKey(nft,preferred){
   const list=buildLoadout(nft).map(e=>({
@@ -24,7 +24,7 @@ function defaultWeaponKey(nft,preferred){
 
 export function healthyNfts(nftParty){
   // Hungry characters cannot fight (server also rejects them).
-  return (nftParty||[]).filter(n=>n&&!isNftDowned(n)&&n.hungry!==true);
+  return (nftParty||[]).filter(n=>n&&!isNftDowned(n)&&n.hungry!==true&&!n.arenaUsed);
 }
 
 export function autoPickTen(nftParty,weaponChoices={}){
@@ -106,9 +106,9 @@ export function renderLobby({
 
   let statusBar='';
   if(!account){
-    statusBar=`<div class="nft-arena-bar warn">⚠ ${L('未检测到希望镇主游戏已登录账户：请先在主游戏登录账户并质押至少 10 名角色 NFT 后再进入 10v10 排位（本页不单独连接钱包）。','No signed-in Hope Town account detected. Sign in and stake at least 10 character NFTs in Hope Town before entering Ranked 10v10.')}</div>`;
+    statusBar=`<div class="nft-arena-bar warn">⚠ ${L('可预览布阵。正式匹配需登录主城并有 10 名今日尚未出战的已质押角色。','No signed-in Hope Town account detected. Sign in and stake at least 10 character NFTs in Hope Town before entering Ranked 10v10.')}</div>`;
   }else if(healthy.length<SQUAD_SIZE){
-    statusBar=`<div class="nft-arena-bar warn">⚠ ${L(`当前账户 ${shortAccount(account)} 共有 ${healthy.length} / 10 名可用（未倒下）已质押角色 NFT。固定 10v10 排位需至少 10 名可用角色方能开始匹配。`,`Account ${shortAccount(account)} has ${healthy.length} / 10 healthy staked NFTs. Ranked 10v10 requires at least 10 healthy character NFTs.`)}</div>`;
+    statusBar=`<div class="nft-arena-bar warn">⚠ ${L(`当前账户 ${shortAccount(account)} 共有 ${healthy.length} / 10 名可用已质押角色 NFT。固定 10v10 排位需至少 10 名可用角色方能开始匹配。`,`Account ${shortAccount(account)} has ${healthy.length} / 10 healthy staked NFTs. Ranked 10v10 requires at least 10 healthy character NFTs.`)}</div>`;
   }else{
     statusBar=`<div class="nft-arena-bar">✦ ${L(`当前账户 ${shortAccount(account)} · 可用已质押角色 NFT ${healthy.length} 名 · 真实 NFT 等级、属性、转职与小背包武器直接参战，不设任何等级平衡，两名不同账户排到即刻开战。`,`Account ${shortAccount(account)} · ${healthy.length} healthy staked NFTs · Real NFT levels, stats, promotions & backpacks fight directly with zero level equalizing. Two different accounts battle immediately upon matching.`)}</div>`;
   }
@@ -121,12 +121,12 @@ export function renderLobby({
   page.className='lobby ranked-lobby';
   page.innerHTML=`
     <div class="hero">
-      <img class="duelist left" src="assets/units/heroes/stand-sword-r-crit2.webp" alt="">
-      <img class="duelist right" src="assets/units/heroes/stand-cavalier-l-atk.webp" alt="">
+      <img class="duelist left" src="../assets/units/stand-sword-r-crit2.webp" alt="">
+      <img class="duelist right" src="../assets/units/stand-cavalier-l-atk.webp" alt="">
       <div>
         <span class="eyebrow">H O P E　 T O W N　 ·　 R A N K E D　 1 0 V 1 0</span>
         <h1>${L('10v10 排位对战','Ranked 10v10 PvP')}</h1>
-        <p>${L('真实 NFT 战力直连　·　无等级平衡　·　双账户排到即开战','Real NFT Stats & Gear　·　Unfair Ranked　·　Instant 2-Account Matchmaking')}</p>
+        <p>${L('真实等级 · 30 回合 · 45 分钟 · 连续 6 次超时判负','Actual stats · 30 rounds · 45 min · 6 consecutive timeouts forfeit')}</p>
       </div>
     </div>
 
@@ -157,7 +157,7 @@ export function renderLobby({
                   ?`<div class="ranked-col-empty">${L('无','None')}</div>`
                   :col.nfts.map(nft=>{
                     const tpl=HERO_TEMPLATES[templateIdForClass(nft.classKey)];
-                    const downed=isNftDowned(nft);
+                    const downed=isNftDowned(nft)||nft.arenaUsed||nft.hungry;
                     const picked=selectedByToken.get(nft.tokenId);
                     const entries=buildLoadout(nft).map(e=>({
                       ...e,
@@ -175,7 +175,7 @@ export function renderLobby({
                             <b>#${escapeHtml(nft.tokenId)}</b>
                             <span class="lv-tag">Lv.${lv}</span>
                             ${nft.promoted?`<span class="promo-pill">✦ ${L('转职','Promo')}</span>`:''}
-                            ${downed?`<span class="down-pill">${L('已倒下','Downed')}</span>`:''}
+                            ${downed?`<span class="down-pill">${nft.arenaUsed?L('今日已战','Used today'):nft.hungry?L('饥饿','Hungry'):L('已倒下','Downed')}</span>`:''}
                             ${picked?`<span class="slot-pill">#${picked.slot+1}</span>`:''}
                           </div>
                           <div class="ranked-nft-stats">HP ${curHp}/${maxHp} · ${L('力','Str')}${nft.str??0} ${L('技','Skl')}${nft.skill??0} ${L('速','Spd')}${nft.spd??0} ${L('防','Def')}${nft.def??0}</div>

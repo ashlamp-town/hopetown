@@ -1,7 +1,7 @@
-import {$,L,cls,on} from './ui.js?v=20261218a';
-import {t,pickText} from '../i18n.js?v=20261218a';
-import {calcAttackSpeed} from '../../lib/combat.js?v=20261218a';
-import {loadout} from './rules.js?v=20261218a';
+import {$,L,cls,on} from './ui.js?v=20261223s';
+import {t,pickText} from '../i18n.js?v=20261223s';
+import {calcAttackSpeed} from '../../lib/combat.js?v=20261223s';
+import {loadout} from './rules.js?v=20261223s';
 
 const icons={
  attack:'M4 20 9 15M4 12l8 8M8 12 17 3l4 0 0 4-9 9M4 18l2 2',

@@ -1,5 +1,5 @@
-import {manhattan,getUnitAt,getAttackableTargetsFrom,tileKey} from '../engine/grid.js?v=20261218a';
-import {maps} from '../data/pvpMaps.js?v=20261218a';
+import {manhattan,getUnitAt,getAttackableTargetsFrom,tileKey} from '../engine/grid.js?v=20261223s';
+import {maps} from '../data/pvpMaps.js?v=20261223s';
 export const MIN=3,MAX=10,CHARGES=3;
 export const gap=(p,q)=>manhattan(p.x,p.y,q.x,q.y);
 export function newCarts(cfg){

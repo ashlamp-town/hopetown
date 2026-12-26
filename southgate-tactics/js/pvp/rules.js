@@ -1,9 +1,9 @@
-import {maps,spawn} from '../data/pvpMaps.js?v=20261218a';
-import {HERO_TEMPLATES,WEAPONS,createUnitInstance} from '../data/units.js?v=20261218a';
-import {TERRAINS} from '../data/terrains.js?v=20261218a';
-import {computeMoveAndAttackRange,reconstructPath,manhattan,tileKey} from '../engine/grid.js?v=20261218a';
-import {calcCombatForecast,resolveCombat,applyCombatResult} from '../../lib/combat.js?v=20261218a';
-import {templateIdForClass} from '../nft-roster.js?v=20261218a';
+import {maps,spawn} from '../data/pvpMaps.js?v=20261223s';
+import {HERO_TEMPLATES,WEAPONS,createUnitInstance} from '../data/units.js?v=20261223s';
+import {TERRAINS} from '../data/terrains.js?v=20261223s';
+import {computeMoveAndAttackRange,reconstructPath,manhattan,tileKey} from '../engine/grid.js?v=20261223s';
+import {calcCombatForecast,resolveCombat,applyCombatResult} from '../../lib/combat.js?v=20261223s';
+import {templateIdForClass} from '../nft-roster.js?v=20261223s';
 import {
   applyNftToUnit,
   buildLoadout,
@@ -12,12 +12,15 @@ import {
   makeMainGameWeaponInstance,
   nftCanUseWeapon,
   syncActiveLoadoutUses
-} from '../nft-loadout.js?v=20261218a';
-import {forShot,targets,newCarts,operator} from './siege.js?v=20261218a';
+} from '../nft-loadout.js?v=20261223s';
+import {forShot,targets,newCarts,operator} from './siege.js?v=20261223s';
 
 export const SQUAD_SIZE=10;
 export const CAPACITY=10;
 export const TURN_MS=45000;
+export const MATCH_MS=45*60000;
+export const OFFLINE_MS=120000;
+export const MAX_SKIPS=6;
 
 export const CLASS_NAMES={
   sword:{zh:'剑士',en:'Sword'},
@@ -210,6 +213,8 @@ export function createRankedGame({mapId,accounts,teams,now=Date.now(),first='B'}
     first,
     turn:first,
     lastDamageRound:null,
+    expiresAt:now+MATCH_MS,
+    skips:{B:0,R:0},
     deadline:now+TURN_MS,
     log:[],
     winner:null,
@@ -237,16 +242,15 @@ function rotate(g,now){
     return finish(g,alive(g,side).length?side:opp,'rout');
   const bows=g.carts.some(c=>c.left>0);
   if(!g.units.some(u=>unitHasAttack(u,bows)))
-    return finish(g,'D','spent');
+    return finish(g,'LOSS','spent');
   if(free(g,opp).length)g.turn=opp;
   else if(!free(g,side).length){
-    if(g.lastDamageRound!==null&&g.round-g.lastDamageRound>=5)
-      return finish(g,'D','stalemate');
+    if(g.round>=30)return finish(g,'LOSS','limit');
     g.round++;
     g.turn=g.first=other(g.first);
     for(const u of g.units)u.acted=false;
   }
-  g.deadline=now+TURN_MS;
+  g.deadline=Math.min(now+TURN_MS,g.expiresAt);
 }
 
 export function preview(g,u,pos,v){
@@ -354,6 +358,8 @@ export function step(g,side,{id,x,y,target,weaponKey,item},now,seed,timeout=fals
     nftLoadout:u.nftLoadout
   });
   g.log.push(ev);
+  g.skips[side]=timeout?g.skips[side]+1:0;
+  if(g.skips[side]>=MAX_SKIPS)return finish(g,other(side),'timeouts');
   rotate(g,now);
 }
 
@@ -378,7 +384,17 @@ export const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 
 export function tickMatch(record,now=Date.now()){
   const g=record?.game;
-  if(!g||g.winner||now<g.deadline)return false;
+  if(!g||g.winner)return false;
+  const contact=record.contact;
+  const blue=contact?contact.B+OFFLINE_MS:Infinity;
+  const red=contact?contact.R+OFFLINE_MS:Infinity;
+  if(now>=g.expiresAt || now>=Math.min(blue,red)){
+    if(g.expiresAt<=Math.min(blue,red))finish(g,'LOSS','clock');
+    else finish(g,now>=Math.max(blue,red)?'LOSS':blue<red?'R':'B','disconnect');
+    record.version++;
+    return true;
+  }
+  if(now<g.deadline)return false;
   const firstReady=free(g,g.turn)[0];
   if(!firstReady)return false;
   step(g,g.turn,{id:firstReady.id,x:firstReady.x,y:firstReady.y},now,0,true);

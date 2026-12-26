@@ -1,4 +1,4 @@
-import {rotation} from '../data/pvpMaps.js?v=20261218a';
+import {rotation} from '../data/pvpMaps.js?v=20261223s';
 import {
   check,
   createRankedGame,
@@ -10,7 +10,7 @@ import {
   tickMatch,
   validateTeam,
   viewMatch
-} from './rules.js?v=20261218a';
+} from './rules.js?v=20261223s';
 
 const QUEUE_STALE_MS=45000;
 const MATCHED_TICKET_TTL_MS=60000;
@@ -35,6 +35,8 @@ export class RankedMatchmaker{
     this.seedFn=opts.seedFn||randomSeed;
     this.pickMapFn=opts.pickMapFn||null;
     this.pickFirstFn=opts.pickFirstFn||null;
+    this.onStart=opts.onStart;
+    this.onFinish=opts.onFinish;
     this.queue=[];
     this.matches=new Map();
     this.activeByAccount=new Map();
@@ -43,7 +45,13 @@ export class RankedMatchmaker{
   }
 
   _clearIfFinished(record){
-    if(!record?.game?.winner)return;
+    if(!record?.game?.winner||record.closed)return;
+    record.closed=true;
+    record.closedAt=record.seen;
+    if(this.onFinish){
+      try{record.game.score=this.onFinish(record);}
+      catch(err){record.game.score={error:true};console.error('ranked settlement failed',record.matchId,err);}
+    }
     for(const side of ['B','R']){
       const acct=record.accounts[side];
       if(this.activeByAccount.get(acct)===record.matchId){
@@ -100,7 +108,7 @@ export class RankedMatchmaker{
     const oppIdx=this.queue.findIndex(entry=>entry.account!==acct);
     if(oppIdx>=0){
       check(this.matches.size<MAX_MATCHES,'full');
-      const [opp]=this.queue.splice(oppIdx,1);
+      const opp=this.queue[oppIdx];
       const idx=this.matchCounter++;
       const mapId=this.pickMapFn?this.pickMapFn(idx):rotation[idx%rotation.length];
       const first=this.pickFirstFn?this.pickFirstFn(idx):(idx%2===0?'B':'R');
@@ -120,10 +128,18 @@ export class RankedMatchmaker{
         accounts:game.accounts,
         keys:{B:keyB,R:keyR},
         game,
+        contact:{B:now,R:now},
         version:1,
         seen:now,
         wait:new Set()
       };
+      try{ this.onStart?.(record,now); }
+      catch(e){
+        this.queue.splice(oppIdx,1);
+        this._notifyQueue(opp,{status:'expired',now});
+        throw e;
+      }
+      this.queue.splice(oppIdx,1);
       this.matches.set(matchId,record);
       this.activeByAccount.set(opp.account,matchId);
       this.activeByAccount.set(acct,matchId);
@@ -181,9 +197,11 @@ export class RankedMatchmaker{
       check(!!record,'missing');
       record.seen=now;
       if(tickMatch(record,now)){
+        if(record.game.winner)record.seen=now;
         this._clearIfFinished(record);
         this._notifyMatch(record);
       }
+      if(!record.game.winner)record.contact[matched.side]=now;
       return {
         status:'matched',
         matchId:record.matchId,
@@ -234,6 +252,7 @@ export class RankedMatchmaker{
       this._clearIfFinished(record);
       this._notifyMatch(record);
     }
+    if(!record.game.winner)record.contact[side]=now;
     return {record,side};
   }
 
@@ -270,7 +289,11 @@ export class RankedMatchmaker{
       }
     }
     for(const [matchId,record] of this.matches){
-      if(now-record.seen>MATCH_IDLE_TTL_MS){
+      if(record.closed){
+        if(now-record.closedAt>5*60000)this.matches.delete(matchId);
+        continue;
+      }
+      if(now-record.seen>MATCH_IDLE_TTL_MS && !record.game.expiresAt){
         this.matches.delete(matchId);
         for(const side of ['B','R']){
           if(this.activeByAccount.get(record.accounts[side])===matchId){
@@ -280,6 +303,7 @@ export class RankedMatchmaker{
         continue;
       }
       if(tickMatch(record,now)){
+        if(record.game.winner)record.seen=now;
         this._clearIfFinished(record);
         this._notifyMatch(record);
       }

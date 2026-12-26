@@ -939,7 +939,7 @@ window.PTD = window.PTD || {};
     }
     ctx.restore();
 
-    // Painterly Tapered Crescent Anime Slashes (auto-uses external PNG texture if dropped into assets/vfx/!)
+    // Painterly Tapered Crescent Anime Slashes (auto-uses external PNG texture if dropped into ../assets/vfx/!)
     const drawTaperedCrescent = (rad, a0, a1, maxW, fillCol, outerInk) => {
       const steps = 16;
       const outerPts = [];
@@ -973,7 +973,7 @@ window.PTD = window.PTD || {};
       const alpha = Math.pow(s.life / s.maxLife, 0.65);
       const isAssassinSlash = s.style && s.style.startsWith("assassin_");
       const isEnemy = s.style === "enemy" || isAssassinSlash;
-      const optTex = isAssassinSlash ? null : PTD.Assets.getOptionalImage(isEnemy ? "assets/vfx/slash-enemy.png" : "assets/vfx/slash-gold.png");
+      const optTex = isAssassinSlash ? null : PTD.Assets.getOptionalImage(isEnemy ? "../assets/vfx/slash-enemy.png" : "../assets/vfx/slash-gold.png");
 
       ctx.save();
       ctx.translate(s.x, s.y);
@@ -1007,8 +1007,8 @@ window.PTD = window.PTD || {};
       ctx.restore();
     }
 
-    // Hand-Painted Radial Anime Sword-Clash Hit Burst Sprite (assets/vfx/hit-burst.png)!
-    const burstImg = PTD.Assets.getImage("assets/vfx/hit-burst.png");
+    // Hand-Painted Radial Anime Sword-Clash Hit Burst Sprite (../assets/vfx/hit-burst.png)!
+    const burstImg = PTD.Assets.getImage("../assets/vfx/hit-burst.png");
     if (burstImg && burstImg.complete && burstImg.naturalWidth > 0 && st.burstSprites.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
@@ -1322,7 +1322,7 @@ window.PTD = window.PTD || {};
 
   function renderShockwaves(ctx, list, timeSec) {
     if (!list || list.length === 0) return;
-    const optWave = PTD.Assets.getOptionalImage("assets/vfx/shockwave.png");
+    const optWave = PTD.Assets.getOptionalImage("../assets/vfx/shockwave.png");
     for (const w of list) {
       if (PTD.Field.drawHazard(ctx, w, PTD.Renderer.GROUND_Y) || w.delay > 0) continue;
       ctx.save();

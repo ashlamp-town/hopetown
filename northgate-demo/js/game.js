@@ -693,8 +693,7 @@ PTD.Game = (function (PTD) {
       if (assetsReady) {
         setAssetLoadProgress(1, 1);
         notifyParentReady();
-        // Deferred campaign / unused maps so they never starve prologue downloads.
-        try { PTD.Assets.preloadRest(); } catch (e) {}
+
       }
       return assetsReady;
     });
@@ -702,6 +701,8 @@ PTD.Game = (function (PTD) {
 
   // Entry 2: Enter Hope Town Hub (Continue Save or Skip Prologue)
   function openHopeTown(defaultTab) {
+    // Warm the campaign once it is reachable, after the prologue.
+    PTD.Assets.preloadRest();
     PTD.Audio.unlock();
     PTD.Dungeon.stopExpedition();
     PTD.Audio.playBgm("town");

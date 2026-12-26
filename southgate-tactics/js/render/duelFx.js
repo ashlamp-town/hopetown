@@ -1,8 +1,8 @@
-import {sat,ease} from './duelMotion.js?v=20261218a';
-import {getLang} from '../i18n.js?v=20261218a';
+import {sat,ease} from './duelMotion.js?v=20261223s';
+import {getLang} from '../i18n.js?v=20261223s';
 const tau=2*Math.PI;
-const tint={sword:'#ffe068',thief:'#c395ff',armor:'#ff9c46',fighter:'#ff642a',archer:'#68ffeb',cavalier:'#ffcc64'};
-const names={sword:['一线金','Golden Edge'],archer:['逐星矢','Starfall'],armor:['叩城','Gatebreaker'],thief:['影返','Shadow Step'],fighter:['断梁','Earthsplitter'],cavalier:['金翎突阵','Golden Charge']};
+const tint={priest:'#fff2a0',sword:'#ffe068',thief:'#c395ff',armor:'#ff9c46',fighter:'#ff642a',archer:'#68ffeb',cavalier:'#ffcc64'};
+const names={priest:['圣光','Radiance'],sword:['一线金','Golden Edge'],archer:['逐星矢','Starfall'],armor:['叩城','Gatebreaker'],thief:['影返','Shadow Step'],fighter:['断梁','Earthsplitter'],cavalier:['金翎突阵','Golden Charge']};
 const rnd=(i,seed)=>{let n=Math.imul(i+125,2654435761)^seed;n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296};
 function ellipse(g,x,y,w,h,color){
  g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,0,0,tau);g.fill();

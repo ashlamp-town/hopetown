@@ -1,4 +1,4 @@
-import {parseMapGrid} from './maps.js?v=20261218a';
+import {parseMapGrid} from './maps.js?v=20261223s';
 
 // Both banks mirror each other. Keep map ID 3 for existing 7/8-player defense codes.
 const center=()=>[{x:11,y:6,key:'C'}];
@@ -20,7 +20,7 @@ const half=[
 const grid=half.map(r=>r+[...r.slice(0,-1)].reverse().join(''));
 export const maps={3:{
   ...parseMapGrid({grid}),grid,name:{zh:'双桥河谷',en:'Twin Bridge Valley'},
-  bg:'assets/ui/battle-bg-bridge.webp',
+  bg:'../assets/ui/battle-bg-bridge.webp',
   carts:center(),
   start:[[3,6],[4,4],[2,6],[4,3],[3,8],[3,5],[4,8],[4,9],[4,7],[3,4]]
 }};
@@ -43,7 +43,7 @@ const frost=[
 ].map(r=>r+[...r.slice(0,-1)].reverse().join(''));
 maps[4]={
   ...parseMapGrid({grid:frost}),grid:frost,name:{zh:'霜钟堡',en:'Frostbell Keep'},
-  winter:true,bg:'assets/ui/battle-bg-stonegate.webp',
+  winter:true,bg:'../assets/ui/battle-bg-stonegate.webp',
   carts:center(),
   start:[[3,6],[3,3],[2,6],[4,2],[4,8],[4,5],[3,9],[4,10],[4,7],[3,5]]
 };

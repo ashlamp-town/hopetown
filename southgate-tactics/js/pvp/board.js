@@ -1,19 +1,19 @@
-import {openForecast,cycleGear} from './forecast.js?v=20261218a';
-import {actionMenu,placeMenu,menuKey} from './actions.js?v=20261218a';
-import {WEAPONS} from '../data/units.js?v=20261218a';
-import {mainGameWeapon} from '../nft-loadout.js?v=20261218a';
-import {getMoveCost} from '../data/terrains.js?v=20261218a';
-import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261218a';
-import {MapRenderer} from '../render/mapRenderer.js?v=20261218a';
-import {arenaLandscape} from '../render/playback.js?v=20261218a';
-import {BattleScenePlayer} from '../render/battleScene.js?v=20261218a';
-import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261218a';
-import {sound} from '../engine/audio.js?v=20261218a';
-import {maps} from '../data/pvpMaps.js?v=20261218a';
-import {pickText as txt} from '../i18n.js?v=20261218a';
-import {calcAttackSpeed} from '../../lib/combat.js?v=20261218a';
-import {other,free,alive,terrain,replay,equip} from './rules.js?v=20261218a';
-import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=20261218a';
+import {openForecast,cycleGear} from './forecast.js?v=20261223s';
+import {actionMenu,placeMenu,menuKey} from './actions.js?v=20261223s';
+import {WEAPONS} from '../data/units.js?v=20261223s';
+import {mainGameWeapon} from '../nft-loadout.js?v=20261223s';
+import {getMoveCost} from '../data/terrains.js?v=20261223s';
+import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261223s';
+import {MapRenderer} from '../render/mapRenderer.js?v=20261223s';
+import {arenaLandscape} from '../render/playback.js?v=20261223s';
+import {BattleScenePlayer} from '../render/battleScene.js?v=20261223s';
+import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261223s';
+import {sound} from '../engine/audio.js?v=20261223s';
+import {maps} from '../data/pvpMaps.js?v=20261223s';
+import {pickText as txt} from '../i18n.js?v=20261223s';
+import {calcAttackSpeed} from '../../lib/combat.js?v=20261223s';
+import {other,free,alive,terrain,replay,equip} from './rules.js?v=arena6';
+import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=arena6';
 
 function cutScene(game,ev){
   const scene=replay(game,ev);
@@ -69,11 +69,10 @@ export function report(e){
 function bar(){
   const part=s=>{
     const acct=g.accounts?.[s]?` · ${escapeHtml(shortAccount(g.accounts[s]))}`:'';
-    return `<div class="army ${s} ${g.turn===s?'now':''}"><div><b>${sideName(s)}${viewer===s?L('（我）',' (You)'):''}</b><small>${L('可动','Ready')} ${free(g,s).length}${acct}</small></div><strong>${alive(g,s).length}<em>/10</em></strong></div>`;
+    return `<div class="army ${s} ${g.turn===s?'now':''}"><div><b>${sideName(s)}${viewer===s?L('（我）',' (You)'):''}</b><small>${L('可动','Ready')} ${free(g,s).length} · ${L('超时','Idle')} ${g.skips?.[s]||0}/6</small></div><strong>${alive(g,s).length}<em>/10</em></strong></div>`;
   };
-  $('armyBar').innerHTML=part('B')+`<div class="clock"><b>R${g.round}</b><span class="${g.turn}">${sideName(g.turn)} ${L('行动','to move')}</span><strong id="timer"></strong></div>`+part('R');
-  const quiet=g.lastDamageRound===null?0:g.round-g.lastDamageRound-1;
-  $('cartPanel').innerHTML=txt(map.name)+' · 10v10'+(quiet>0&&!g.winner?' · '+L('无伤轮数 ','Quiet rounds ')+quiet+'/5':'');
+  $('armyBar').innerHTML=part('B')+`<div class="clock"><b>R${g.round}/30</b><span class="${g.turn}">${sideName(g.turn)} ${L('行动','to move')}</span><strong id="timer"></strong></div>`+part('R');
+  $('cartPanel').innerHTML=txt(map.name)+' · '+L('剩余时间','Time left')+' <b id="whole-clock"></b>';
   if(g.carts.length)$('cartPanel').innerHTML+='<div class="carts">'+g.carts.map(c=>{
     const side=holder(g,c)?.side;
     return `<span class="${side||'bonus'}">${cartName(c.key)} L7 · ${side?sideName(side):L('中立','Free')}<br>${L('剩余 ','Shots ')}${c.left}/3　${!c.left?L('耗尽','Empty'):c.fired===g.round?L('已用','Spent'):L('可用','Ready')}</span>`;
@@ -111,6 +110,9 @@ function draw(ms){
   if(!canvas?.isConnected)return;
   const seconds=Math.max(0,Math.min(45,Math.ceil((g.deadline-Date.now()-offset)/1000)));
   const timer=$('timer');
+  const total=Math.max(0,Math.ceil(((g.expiresAt||g.deadline)-Date.now()-offset)/1000));
+  const overall=$('whole-clock'),label=Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
+  if(overall&&overall.textContent!==label)overall.textContent=label;
   for(const el of [timer,$('duelClock')])if(el&&el.textContent!==seconds+'s'){el.textContent=seconds+'s';el.classList.toggle('low',seconds<=10)}
   const dest=pos||cursor;
   const bounds=canvas.parentElement.getBoundingClientRect();

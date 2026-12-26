@@ -11,6 +11,7 @@
  * Tactics mode without duplicating formulas.
  */
 
+import {magicStats,canStrike} from './magic.js?v=light1';
 export const WEAPON_TRIANGLE_MT = 1;
 export const WEAPON_TRIANGLE_HIT = 15;
 export const DOUBLE_ATTACK_THRESHOLD = 4;
@@ -86,9 +87,12 @@ export function getEffectiveStats(unit) {
   // promotionBakedIn: stats came from the main-game NFT, which already includes its promotion bonus.
   const promo = unit.promoted && !unit.promotionBakedIn ? (PROMOTION_BONUSES[unit.classId] || {}) : {};
   const trait = unit.traitBonus || {};
+  const magic = magicStats(unit.classId, unit.level);
 
   return {
     maxHp: (unit.maxHp || base.maxHp || 20) + (promo.maxHp || 0),
+    mag: (base.mag ?? magic.mag) + (trait.mag || 0),
+    res: (base.res ?? magic.res) + (trait.res || 0),
     str: (base.str || 0) + (promo.str || 0) + (trait.str || 0),
     skl: (base.skl || 0) + (promo.skl || 0) + (trait.skl || 0),
     spd: (base.spd || 0) + (promo.spd || 0) + (trait.spd || 0),
@@ -117,7 +121,7 @@ export function calcAttackSpeed(unit, weapon) {
  */
 export function canAttackAtDistance(unit, distance) {
   const w = unit && unit.weapon;
-  if (!w) return false;
+  if (!canStrike(unit,w)) return false;
   if (typeof w.uses === 'number' && w.uses <= 0) return false;
   const minR = w.minRange ?? 1;
   const maxR = w.maxRange ?? 1;
@@ -158,8 +162,9 @@ function calcSideMetrics(actor, target, actorTerrain, targetTerrain, distance) {
   const effectiveMult = aWeapon.effectiveMult || 2;
   const weaponMt = aWeapon.mt * (effectiveBonus ? effectiveMult : 1);
 
-  const atkPower = aStats.str + weaponMt + tri.mtMod;
-  const defMitigation = tStats.def + (targetTerrain?.def || 0);
+  const magical = aWeapon.damageType === 'magic';
+  const atkPower = magical ? aStats.mag + weaponMt : aStats.str + weaponMt + tri.mtMod;
+  const defMitigation = magical ? tStats.res + (targetTerrain?.res || 0) : tStats.def + (targetTerrain?.def || 0);
   const dmg = Math.max(0, atkPower - defMitigation);
 
   const rawHit = aWeapon.hit + aStats.skl * 2 + Math.floor(aStats.lck * 0.5) + tri.hitMod;

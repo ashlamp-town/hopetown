@@ -1,8 +1,8 @@
 /* Praise Tomorrow - Prologue + 5 Human Faction Chapters tuned for Lv.1-40 RPG & 4-Color Crystal Drops */
 window.PTD = window.PTD || {};
 PTD.Field = (() => {
-  const spriteRoot = "assets/units/enemies/";
-  const portraitRoot = "assets/units/portraits/";
+  const spriteRoot = "../assets/units/enemies/";
+  const portraitRoot = "../assets/units/portraits/";
 
   const specs = {};
 
@@ -227,7 +227,7 @@ PTD.Field = (() => {
     factionName: "王都追兵",
     recLv: "星芒临时满配",
     dropFocus: "临时体验全技能与处决",
-    bg: "assets/ui/battle-bg-ashgate.webp",
+    bg: "../assets/ui/battle-bg-ashgate.webp",
     field: true,
     worldWidth: 2200,
     moteColor: "#ffd859",
@@ -255,7 +255,7 @@ PTD.Field = (() => {
       minRecLv: 1,
       dropFocus: "12房 · 7房逃跑带奖 · 死亡全丢",
       relicReward: "rel_bandit_ledger",
-      bg: "assets/fields/pasture-map.webp",
+      bg: "../assets/fields/pasture-map.webp",
       field: true,
       worldWidth: 3200,
       moteColor: "#ffd56c",
@@ -283,7 +283,7 @@ PTD.Field = (() => {
       minRecLv: 8,
       dropFocus: "主掉：黄晶 / 红晶 · 高金币",
       relicReward: "rel_bounty_wax",
-      bg: "assets/fields/mill-map.webp",
+      bg: "../assets/fields/mill-map.webp",
       field: true,
       worldWidth: 3200,
       moteColor: "#ffbe6b",
@@ -311,7 +311,7 @@ PTD.Field = (() => {
       minRecLv: 16,
       dropFocus: "主掉：蓝晶 / 绿晶",
       relicReward: "rel_kingdom_orders",
-      bg: "assets/fields/grove-map.webp",
+      bg: "../assets/fields/grove-map.webp",
       field: true,
       worldWidth: 3200,
       moteColor: "#ff9b8c",
@@ -339,7 +339,7 @@ PTD.Field = (() => {
       minRecLv: 24,
       dropFocus: "主掉：蓝晶 / 黄晶",
       relicReward: "rel_wind_scroll",
-      bg: "assets/fields/pass-map.webp",
+      bg: "../assets/fields/pass-map.webp",
       field: true,
       worldWidth: 3200,
       moteColor: "#c59cff",
@@ -368,7 +368,7 @@ PTD.Field = (() => {
       minRecLv: 32,
       dropFocus: "全四色高爆 · 冲击满级",
       relicReward: "rel_regent_badge",
-      bg: "assets/ui/battle-bg-ashgate.webp",
+      bg: "../assets/ui/battle-bg-ashgate.webp",
       field: true,
       worldWidth: 3200,
       moteColor: "#ff6b81",

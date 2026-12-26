@@ -4,12 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>希望镇 / Hope Town — 战旗 Tactics</title>
-  <link rel="stylesheet" href="css/tactics.css?v=20261218a" />
+  <link rel="stylesheet" href="css/tactics.css?v=light1" />
+  <link rel="stylesheet" href="css/atlas.css?v=pixel9" />
+  <link rel="preload" as="image" href="south-atlas.webp?v=pixel9" />
 </head>
 <body>
   <div id="app">
     <!-- ==================== HOPE TOWN HUB SCREEN ==================== -->
     <section id="town-screen" class="screen">
+      <section id="atlas"></section>
       <div class="town-backdrop"></div>
       <div class="town-vignette"></div>
 
@@ -22,7 +25,6 @@
           </div>
         </div>
         <div class="town-controls">
-          <a class="fe-btn fe-btn-sm fe-btn-gold" id="arena-entry" style="text-decoration:none;white-space:nowrap" href="arena.html">10v10 排位对战</a>
           <button id="hub-anim-btn" class="fe-btn fe-btn-sm" type="button">演出: 完整</button>
           <button id="hub-mute-btn" class="fe-btn fe-btn-sm">音效: 开</button>
           <button id="hub-lang-btn" class="fe-btn fe-btn-sm fe-btn-gold">EN</button>
@@ -56,6 +58,7 @@
           <span class="obj-text" id="hud-obj-text"></span>
         </div>
         <div class="topbar-right">
+          <button id="campaign-fit" class="fe-btn fe-btn-xs">全图</button>
           <button id="btn-danger" class="fe-btn fe-btn-xs">敌军威胁</button>
           <button id="btn-anim" class="fe-btn fe-btn-xs">演出: 完整</button>
           <button id="btn-mute" class="fe-btn fe-btn-xs">音效: 开</button>
@@ -254,6 +257,7 @@
           <div class="res-actions">
             <button id="res-next-btn" class="fe-btn fe-btn-gold"></button>
             <button id="res-retry-btn" class="fe-btn"></button>
+            <button id="res-church" class="fe-btn fe-btn-gold"></button>
             <button id="res-town-btn" class="fe-btn"></button>
           </div>
         </div>
@@ -261,7 +265,7 @@
     </section>
   </div>
 
-  <script type="module" src="js/main.js?v=20261218a"></script>
+  <script type="module" src="js/main.js?v=pixel9"></script>
 </body>
 </html>
 

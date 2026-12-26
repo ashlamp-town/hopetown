@@ -1,11 +1,11 @@
-import {getLang,t} from '../i18n.js?v=20261218a';
-import {sound} from '../engine/audio.js?v=20261218a';
-import {bakeMapTerrainFrames} from '../render/pixelTiles.js?v=20261218a';
-import {maps,spawn} from '../data/pvpMaps.js?v=20261218a';
-import {HERO_TEMPLATES} from '../data/units.js?v=20261218a';
-import {templateIdForClass} from '../nft-roster.js?v=20261218a';
-import {CAPACITY} from './rules.js?v=20261218a';
-import {drawCart} from '../render/cart.js?v=20261218a';
+import {getLang,t} from '../i18n.js?v=20261223s';
+import {sound} from '../engine/audio.js?v=20261223s';
+import {bakeMapTerrainFrames} from '../render/pixelTiles.js?v=20261223s';
+import {maps,spawn} from '../data/pvpMaps.js?v=20261223s';
+import {HERO_TEMPLATES} from '../data/units.js?v=20261223s';
+import {templateIdForClass} from '../nft-roster.js?v=20261223s';
+import {CAPACITY} from './rules.js?v=20261223s';
+import {drawCart} from '../render/cart.js?v=20261223s';
 
 export const $=id=>document.getElementById(id);
 export const L=(zh,en)=>getLang()==='zh'?zh:en;
@@ -44,7 +44,7 @@ export function help(){
   show(`<h2>${L('10v10 排位规则','Ranked 10v10 Rules')}</h2>
   <p><b>${L('真实 NFT 战力 · 不设等级平衡','Real NFT Power · Unfair Ranked')}</b> · ${L('本模式固定 10v10，仅支持两名不同账户排位匹配，排到即刻开战。每名角色完整沿用你在希望镇已质押 NFT 的真实等级、属性、转职状态、装备武器与小背包，不拉平等级、不发放免费武器。','Fixed 10v10 ranked matchmaking between two different accounts. Battle begins the moment a match is found. Every unit fights with its real staked Hope Town NFT level, stats, promotion, equipped weapon, and small backpack—no level equalizing or free weapons.')}</p>
   <p>${L('选择棋子，点蓝格落位或原地行动。选攻击后点红框敌人，可在交战预览里直接切换该 NFT 小背包内的可用武器比较数值，确认交战才生效。','Choose a unit and destination, or Stay here. Attack a highlighted foe and compare weapons from that NFT’s own backpack before confirming.')}</p>
-  <p><b>${L('双图全歼','Rout')}</b> · ${L('系统在霜钟堡与双桥河谷之间自动分配战场。全歼对手或对方投降即胜，每步 45 秒，超时由首名可用角色原地待机。双方均无法攻击，或首次造成伤害后连续 5 整轮无人受伤，判为平局。','Matches rotate between Frostbell Keep and Twin Bridge Valley. Rout all 10 enemies or accept resignation. 45s per move; timeouts auto-wait. Draw if neither side can attack or 5 full quiet rounds pass after first blood.')}</p>
+  <p><b>${L('双图全歼','Rout')}</b> · ${L('系统在霜钟堡与双桥河谷之间自动分配战场。全歼对手或对方投降即胜，每步 45 秒，超时由首名可用角色原地待机。第 30 回合结束仍未分胜负，或双方都无法攻击，双方判负。单局 45 分钟未决双方负。本人连续 6 次行动超时或断线满 120 秒判负。胜利个人 +150、公会 +200，失败个人 −45、公会 −40。每日与同一对手仅首场有效胜负计分。交战前退出，胜方不加分。','Matches rotate between Frostbell Keep and Twin Bridge Valley. Rout all 10 enemies or accept resignation. 45s per move; timeouts auto-wait. Both lose if neither can attack or round 30 ends undecided. 45 min undecided: both lose. 6 consecutive timeouts or 120s offline forfeit. Win +150 personal / +200 guild. Loss −45 / −40. First scoring match per pair daily. No winner points before first damage.')}</p>
   <p><b>${L('中央长弩 · L7','Ballista · L7')}</b> · ${L('每张图只有一架。任意棋子站上即可控制，离开或退场即失去控制。弓手在长弩上或与控制长弩的队友上下左右相邻时可用，范围 3–10 格。双方共用 3 发，每轮最多 1 发，换手不补充；普通射程内优先使用随身弓。','One shared ballista at L7 with 3 total shots (max 1 per round). An archer on L7 or orthogonal to an ally holding it can fire 3–10 tiles. Normal bow range takes priority.')}</p>
   <p>${L('剑克斧、斧克枪、枪克剑（威力 +1、命中 +15）。主游戏克制兵器威力 ×3。攻速差 ≥ 4 触发追击。必杀伤害 ×3，盗贼转职刺客必杀伤害 ×5。','Sword > Axe > Lance > Sword (+1 Mt, +15 Hit). Main-game slayer weapons triple Mt (×3). AS lead ≥ 4 doubles. Crits deal ×3, or ×5 for promoted Assassins.')}</p>
   <p>${L('方向 / WASD 移动 · Z / 回车确认 · X / Esc 取消 · Tab 切人 · E 威胁 · 空格待机','Arrows / WASD move · Z / Enter confirm · X / Esc back · Tab cycle · E threat · Space wait')}</p>

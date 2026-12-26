@@ -110,7 +110,7 @@ html, body {
 .town-backdrop {
   position: absolute;
   inset: 0;
-  background: url('../assets/ui/battle-bg-outskirts.webp') center/cover no-repeat;
+  background: url('../../assets/ui/battle-bg-outskirts.webp') center/cover no-repeat;
   image-rendering: pixelated;
   filter: brightness(0.45) saturate(1.05);
   z-index: 0;
@@ -827,6 +827,9 @@ html, body {
   cursor: pointer;
 }
 
+.sortie-note { font-size:13px; color:#ffda93; }
+.action-item-btn.heal-btn { background:#194f48; color:#c8ffd9; white-space:nowrap; }
+#action-menu:has(.heal-btn) { width:max-content;max-width:90%;max-height:70%;overflow:auto }
 .action-item-btn:hover {
   background: rgba(58, 92, 168, 0.9);
   border-color: var(--gold-bright);
@@ -1490,7 +1493,7 @@ html, body {
 
 .nft-class-columns {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
@@ -1894,3 +1897,5 @@ html, body {
   background: #8a3b1f;
   color: #ffe2b0;
 }
+
+@media(min-width:620px){#um-stats-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}

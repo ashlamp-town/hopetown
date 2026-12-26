@@ -1,16 +1,31 @@
-import {getLang,setLang,toggleLang} from '../i18n.js?v=20261218a';
-import {sound} from '../engine/audio.js?v=20261218a';
-import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=20261218a';
-import {RankedLink,readAccountSession,savedMatch,forgetMatch,fetchArenaStats} from './link.js?v=20261218a';
-import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=20261218a';
-import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20261218a';
-import {fullPlayback,savePlayback} from '../render/playback.js?v=20261218a';
-import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261218a';
-import * as board from './board.js?v=20261218a';
+import {getLang,setLang,toggleLang} from '../i18n.js?v=20261223s';
+import {sound} from '../engine/audio.js?v=20261223s';
+import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=arena6';
+import {fetchLocks,RankedLink,readAccountSession,savedMatch,forgetMatch,fetchArenaStats} from './link.js?v=arena6';
+import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=arena6';
+import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=arena6';
+import {fullPlayback,savePlayback} from '../render/playback.js?v=20261223s';
+import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261223s';
+import * as board from './board.js?v=arena6';
 
 const LINEUP_CACHE_KEY='ht-ranked-10v10-lineup-v1';
 
-let session=readAccountSession();
+const practice=new URLSearchParams(location.search).get('play')==='local';
+const embedded=window.parent!==window;
+let session=practice?null:readAccountSession();
+function exitLobby(){
+  if(embedded)window.parent.postMessage({type:'hopetown-tactics-exit'},location.origin);
+  else location.href='../?lang='+getLang()+(practice?'&play=local':'');
+}
+async function refreshLocks(){
+  if(mode!=='lobby'||practice||!session?.token)return;
+  try{
+    const taken=new Set((await fetchLocks(session.token)).locked);
+    if(mode!=='lobby')return;
+    for(const n of nftParty)n.arenaUsed=taken.has(String(n.tokenId));
+    refreshLineupFromParty();drawLobby();
+  }catch{}
+}
 let nftParty=readSavedGameParty();
 let weaponChoices={};
 let lineup=[];
@@ -37,6 +52,8 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))sound.uiSele
 
 const errors=()=>({
   invalid:L('请求无效，请检查阵容后重试','Invalid request. Check your squad and retry.'),
+  arena_locked:L('有角色今日已参加竞技，请更换阵容。','A hero already fought today. Change your lineup.'),
+  not_staked:L('阵容持仓已变化，请刷新。','Stakes changed. Please refresh.'),
   account:L('未检测到有效的主游戏登录账户','No valid signed-in Hope Town account detected.'),
   in_match:L('该账户正在一场 10v10 对局中，无法重复匹配','This account is already in an active 10v10 match.'),
   squad_size:L('固定 10v10 排位必须恰好选择 10 名角色 NFT','Ranked 10v10 requires exactly 10 character NFTs.'),
@@ -46,7 +63,7 @@ const errors=()=>({
   full:L('服务器对局已满，请稍后再试','Arena server is full. Try again soon.'),
   missing:L('对局已失效或不存在','Match no longer exists.'),
   stale:L('棋局已更新，请重新选择','Position updated. Select again.'),
-  offline:L('正在重连，计时继续…','Reconnecting. Clock running…'),
+  offline:L('正在重连，断线满 120 秒判负…','Reconnecting. 120s offline forfeits…'),
   turn:L('行动权已切换','Turn changed.'),
   desync:L('战报校验不一致，请刷新恢复','Replay mismatch. Reload to recover.'),
   network:L('无法连接排位匹配服务，请确认服务器已启动','Cannot reach ranked matchmaking server.')
@@ -61,6 +78,7 @@ function status(msg){
 }
 
 function currentAccount(){
+  if(practice)return null;
   session=readAccountSession()||session;
   return session?.address||null;
 }
@@ -120,11 +138,11 @@ function startLobbyStatsPolling(){
 
 function nav(){
   document.documentElement.lang=getLang()==='zh'?'zh-CN':'en';
-  const sub=mode==='match'&&state?.matchId?`10v10 · ${state.matchId.slice(0,7)}`:L('返回南门','South Gate');
+  const sub=mode==='match'&&state?.matchId?`10v10 · ${state.matchId.slice(0,7)}`:L('返回竞技场','Arena');
   $('nav').innerHTML=`<button id="home" class="brand"><span>✦</span>${L('希望镇','Hope Town')} <small>${escapeHtml(sub)}</small></button>
     <div class="row">${btn('help',L('规则','Rules'))+btn('speed',speedLabel(quick))+btn('mute',soundLabel())+btn('language',L('EN','中文'))}</div>`;
   on('home',()=>{
-    if(mode==='lobby')location.href='index.html?lang='+getLang();
+    if(mode==='lobby')exitLobby();
     else if(mode==='queuing')cancelMatchmaking();
     else if(state?.game&&!state.game.winner)askResign();
     else goLobby();
@@ -135,7 +153,7 @@ function nav(){
   on('mute',()=>{sound.toggleMute();localStorage.setItem('ht-muted',sound.muted?'1':'0');nav()});
   on('language',()=>{
     if(animating||pending)return;
-    toggleLang();history.replaceState(null,'','?lang='+getLang());nav();
+    toggleLang();const url=new URL(location.href);url.searchParams.set('lang',getLang());history.replaceState(null,'',url);nav();
     if(mode==='match'&&state?.game){mount();if(state.game.winner)result()}
     else drawLobby();
   });
@@ -194,7 +212,7 @@ function goLobby(){
   dismiss();
   nav();
   drawLobby();
-  startLobbyStatsPolling();
+  startLobbyStatsPolling();refreshLocks();
   if(sound.unlocked)sound.playBgm('town');
 }
 
@@ -311,14 +329,24 @@ function review(){
 function result(){
   const g=state.game;
   const why={
-    stalemate:L('连续 5 轮无人受伤','Five rounds without damage'),
+    timeouts:L('连续 6 次行动超时','Six consecutive timeouts'),
+    clock:L('45 分钟已到','45 minutes elapsed'),
+    disconnect:L('断线达到 120 秒','120s offline'),
+    limit:L('第 30 回合结束','Round 30 ended'),
     rout:L('全歼对手','Rout'),
     resign:L('一方投降','Resignation'),
     spent:L('双方均无法攻击','Both teams out of attacks')
   }[g.reason];
-  const victory=side=>side==='D'?L('平局','Draw'):(side===me?L('排位胜利','Victory'):L('排位落败','Defeat'))+' · '+sideName(side);
+  const victory=side=>side==='LOSS'?L('双方判负','Both defeated'):(side===me?L('排位胜利','Victory'):L('排位落败','Defeat'))+' · '+sideName(side);
   const hits=g.log.flatMap(e=>e.events||[]);
   const stat=(label,fn)=>'<div class="resultLine"><b class="B">'+fn('B')+'</b><small>'+label+'</small><b class="R">'+fn('R')+'</b></div>';
+  const score=g.score;
+  const earned=score?.[me];
+  const signed=n=>(n>=0?'+':'')+n;
+  const message=score?.error?L('积分结算异常，请记录对局编号','Scoring failed. Save the match ID.'):
+    !earned?L('练习对局 · 不计分','Practice · Unranked'):
+    L('个人积分 ','Personal ')+signed(earned.personal)+' · '+L('公会积分 ','Guild ')+signed(earned.guild)+
+    (score.reason==='repeat'?L(' · 今日已与此对手计分',' · Repeat pairing'):score.reason==='early'?L(' · 交战前结束，胜方不加分',' · No winner points before first damage'):'');
   const details=
     stat(L('账户','Account'),s=>escapeHtml(shortAccount(g.accounts?.[s])))+
     stat(L('存活','Survivors'),s=>alive(g,s).length+'/10')+
@@ -330,12 +358,12 @@ function result(){
     <h1 class="${g.winner}">${victory(g.winner)}</h1>
     ${details}
     ${g.log.length?btn('review',L('战局复盘','Review match'),'plain'):''}
-    <h3 class="bonus">${L('获得功勋','Earn Merit')}</h3>
-    <div class="pair">${btn('return',L('返回排位大厅','Ranked Lobby'))+btn('requeue',L('再排一局 10v10','Queue Again'),'gold',lineup.length!==SQUAD_SIZE)}</div>
+    <h3 class="bonus">${escapeHtml(message)}</h3>
+    <div class="pair">${btn('return',L('返回排位大厅','Ranked Lobby'))+btn('requeue',L('返回竞技场','Exit to arena'),'gold')}</div>
   </div>`);
   on('review',review);
   on('return',goLobby);
-  on('requeue',()=>{forgetMatch();startMatchmaking()});
+  on('requeue',()=>{forgetMatch();exitLobby()});
 }
 
 modal.addEventListener('cancel',e=>{
@@ -416,7 +444,7 @@ window.addEventListener('pageshow',event=>{
 
 window.addEventListener('message',event=>{
   const data=event?.data;
-  if(data&&data.type==='hopetown-party'){
+  if(event.origin===location.origin&&event.source===window.parent&&!practice&&data&&data.type==='hopetown-party'){
     const acct=normalizeAccount(data.account||data.address);
     if(acct)session={address:acct,token:session?.token||null};
   }
@@ -425,11 +453,11 @@ window.addEventListener('message',event=>{
 listenForGameParty(list=>{
   nftParty=Array.isArray(list)?list:[];
   refreshLineupFromParty();
-  if(mode==='lobby')drawLobby();
+  if(mode==='lobby'){drawLobby();refreshLocks();}
 });
 
 loadCachedLineup();
 refreshLineupFromParty();
 nav();
-if(savedMatch())resumeExistingMatch();
+if(!practice&&savedMatch()&&savedMatch().account===currentAccount())resumeExistingMatch();
 else goLobby();
