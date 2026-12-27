@@ -39,7 +39,7 @@ import {
 import { createSouthHero, createSouthEnemy, seededEnemySpec, equipSouthWeapon, promotionName, promotionLabel, forecastCrit } from './south-combat.js?v=light1';
 import {heal, recovery, supportOrder, deployedIds} from './engine/cleric.js?v=light1';
 import { makeAtlas } from './atlas.js?v=legion1';
-import { createLegion, askOrders, orderError } from './legion.js?v=supply1';
+import { createLegion, askOrders, orderError } from './legion.js?v=ops1';
 import { weatherMap, weatherUnit, weatherNames, thresholds, visibleInMist } from './legion-rules.js';
 import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=light1';
 import {
@@ -252,7 +252,7 @@ function commitSortie(){
   if(appState.screen!=='battle'||appState.sortieCommitted)return;
   const ids=deployedIds(appState.units);
   appState.sortieCommitted=true;
-  appState.award=victorySixths(appState.mapDef.order,ids.length)/6;
+  appState.award=(legion.read()?.awards?.[appState.mapDef.order-1]*ids.length||victorySixths(appState.mapDef.order,ids.length))/6;
   for(const id of ids){
     spentIds.add(id);
     const nft=nftByTokenId(id);
@@ -387,11 +387,11 @@ function knownUnit(x,y){
 }
 function showIntel(stage){
   const zh=getLang()==='zh',s=legion.read();
-  if(stage<=5)return (zh?'日常讨伐 · 免战 Lv.':'Patrol · Dispatch Lv.')+thresholds[stage-1]+
+  if(stage<=5)return (zh?'日常讨伐 · 免战 Lv.':'Patrol · Dispatch Lv.')+(s?.thresholds||thresholds)[stage-1]+
     (s?.cleared.includes(stage)?' ✓':zh?' · 需首通':' · Clear first');
   if(!s)return zh?'精锐远征 · 手动出征':'Elite · Manual only';
   const w=weatherNames[s.weather];
-  return (zh?'精锐远征 · 令 ':'Expedition · Orders ')+s.tickets+'/3 · '+w[zh?0:1]+' · '+w[zh?2:3];
+  return (zh?'精锐远征 · 令 ':'Expedition · Orders ')+s.tickets+'/'+(s.orders?.cap??3)+' · '+w[zh?0:1]+' · '+w[zh?2:3];
 }
 let lastOrderDay;
 const legion=createLegion({lang:getLang,party:()=>appState.nftWallet.list,changed:s=>{
@@ -655,12 +655,12 @@ function requestMeritBegin(stage, tokenIds, loadouts) {
         clearTimeout(timer);
         window.removeEventListener('message', onMsg);
         const code=data.error==='begin_failed'?data.message:data.error;
-        const known=/^(?:south_|new_day|expedition_empty|rate_limited)/.test(code||'');
+        const known=/^(?:south_|policy_changed|new_day|expedition_empty|rate_limited)/.test(code||'');
         reject(new Error(known?orderError(code,getLang()==='zh'):(data.message || data.error || 'merit begin failed')));
       }
     }
     window.addEventListener('message', onMsg);
-    window.parent.postMessage({ type: 'hopetown-merit-begin', day:legion.read()?.day, stage, tokenIds, loadouts: loadouts || {} }, location.origin);
+    window.parent.postMessage({ type: 'hopetown-merit-begin', day:legion.read()?.day, version:legion.read()?.version,stage, tokenIds, loadouts: loadouts || {} }, location.origin);
   });
 }
 

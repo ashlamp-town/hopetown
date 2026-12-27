@@ -15,6 +15,7 @@ export function orderError(err,zh){
     south_wounded:['有英雄仍在负伤，请先到教堂治疗。','Heal your wounded heroes at the church.'],
     expedition_empty:['今日远征令已用完。','No expedition orders remaining.'],
     south_level:['等级或通关记录有变，请重新检查。','Check levels and campaign clears.'],
+    policy_changed:['军令已更新，请刷新后确认。','Rules changed. Refresh before confirming.'],
     south_changed:['派遣消耗已调整，请刷新后重新确认。','Dispatch cost changed. Please refresh.'],
     south_weapon:['装备或耐久有变，请重新检查。','Check your weapon and durability.'],
     hungry:['有英雄饥饿，请先到食堂。','Feed hungry heroes first.'],
@@ -58,11 +59,11 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
     const used=new Set(state.used);
     return party().map(u=>{
       const id=String(u.tokenId);
-      const stage=bestStage(u.level,state.cleared),wear=state.wear[stage-1]||0;
+      const stage=(state.thresholds||thresholds).reduce((n,min,i)=>u.level>=min&&state.cleared.includes(i+1)?i+1:n,0),wear=state.wear[stage-1]||0;
       const reason=used.has(id)?L('今日已出征','Deployed'):u.hp<=1||state.wounds?.[id]?L('待治疗','Wounded'):
         u.hungry?L('饥饿','Hungry'):!u.weaponId?L('请装备','Equip'):
         stage&&!(u.weaponUses>=wear)?L('耐久不足','Repair'):
-        !stage?(u.level<8?L('等级不足','Low level'):L('需先手动通关','Clear manually')):'';
+        !stage?(u.level<(state.thresholds||thresholds)[0]?L('等级不足','Low level'):L('需先手动通关','Clear manually')):'';
       return {...u,id,stage,wear,reason,hold:locked.has(id),go:!reason&&!locked.has(id)};
     });
   }
@@ -86,7 +87,7 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
   function summary(planRows){
     const rows=planRows.filter(u=>u.go),groups=zones.map((name,i)=>{
       const units=rows.filter(u=>u.stage===i+1);
-      return {id:i+1,name:zh()?name:regions[i],n:units.length,points:units.length*victorySixths(i+1,1)};
+      return {id:i+1,name:zh()?name:regions[i],n:units.length,points:units.length*(state.awards?.[i]||victorySixths(i+1,1))};
     });
     return {rows,groups,wear:rows.reduce((n,r)=>n+r.wear,0),total:groups.reduce((n,g)=>n+g.points,0)};
   }
@@ -98,9 +99,9 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
     modal.innerHTML=banner(L('军团派遣','Legion dispatch'),(demo?L('百人推演 · 独立试玩','100 HEROES · PRACTICE'):L('希望镇  /  南门','HOPE TOWN  /  SOUTH GATE'))+'   ·   '+state.day)+
     '<div class="lg-orders"><section class="lg-left"><div class="lg-scene"><div class="lg-count"><b>'+rows.length+'</b> / '+list.length+' '+L('人出征','deploying')+'</div><div class="lg-rank">'+troops(rows)+'</div></div>'+
     '<p class="lg-caption">'+L('按最高免战关卡分配 · 每人耐久','Highest eligible stage · Uses per hero')+'</p>'+
-    groups.map((g,i)=>'<div class="lg-route '+(g.n?'active':'')+'"><i>'+g.id+'</i><strong>'+g.name+'</strong><small>Lv.'+thresholds[i]+(state.cleared.includes(g.id)?' · −'+state.wear[i]:L(' 未通',' Locked'))+'</small><span>'+g.n+L(' 人',' units')+'</span><b>+'+fmt(g.points)+'</b></div>').join('')+
-    '<div class="lg-weather"><b>'+L('精锐远征','Elite')+'　'+L('令','Orders')+' '+state.tickets+'/3</b><span>'+weather()[zh()?0:1]+' · '+weather()[zh()?2:3]+'</span></div>'+
-    '<p class="lg-note">'+L('第六至九关只可亲征。北京时间零点补 1 令，最多存 3 令。','Stages 6–9 are manual. +1 order at midnight UTC+8, up to 3.')+'</p></section>'+
+    groups.map((g,i)=>'<div class="lg-route '+(g.n?'active':'')+'"><i>'+g.id+'</i><strong>'+g.name+'</strong><small>Lv.'+(state.thresholds||thresholds)[i]+(state.cleared.includes(g.id)?' · −'+state.wear[i]:L(' 未通',' Locked'))+'</small><span>'+g.n+L(' 人',' units')+'</span><b>+'+fmt(g.points)+'</b></div>').join('')+
+    '<div class="lg-weather"><b>'+L('精锐远征','Elite')+'　'+L('令','Orders')+' '+state.tickets+'/'+(state.orders?.cap??3)+'</b><span>'+weather()[zh()?0:1]+' · '+weather()[zh()?2:3]+'</span></div>'+
+    '<p class="lg-note">'+L('第六至九关只可亲征。北京时间零点补 '+(state.orders?.daily??1)+' 令，上限 '+(state.orders?.cap??3)+'。','Stages 6–9 are manual. +'+(state.orders?.daily??1)+' at midnight UTC+8, cap '+(state.orders?.cap??3)+'.')+'</p></section>'+
     '<section class="lg-right"><div class="lg-title"><b>'+L('保留主力','Reserve squad')+'　'+hold+'</b><button data-a="top">'+L('保留最强六人','Keep top 6')+'</button><button data-a="all">'+L('取消保留','Clear')+'</button></div>'+
     '<div class="lg-search"><input type="search" placeholder="'+L('查找编号或职业','Search ID or class')+'" value="'+esc(filter)+'"><select aria-label="'+L('筛选','Filter')+'">'+[['all',L('全部','All')],['ready',L('将出征','Ready')+' '+rows.length],['hold',L('保留','Held')+' '+hold],['skip',L('不符合','Unavailable')+' '+left]].map(([v,t])=>'<option value="'+v+'" '+(v===tab?'selected':'')+'>'+t+'</option>').join('')+'</select></div>'+
     '<div class="lg-scroll"></div></section></div>'+
@@ -145,7 +146,7 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
     const data=rows.map(u=>({tokenId:u.id,stage:u.stage,wear:u.wear,rowId:u.equippedRowId,uses:u.weaponUses}));
     modal.innerHTML='<section class="lg-scene lg-marching"><div class="lg-count">'+L('军团出城','Marching out')+'</div><div class="lg-rank">'+troops(rows)+'</div></section>';
     try{
-      const [out]=await Promise.all([call({day:state.day,rows:data}),new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:2350))]);
+      const [out]=await Promise.all([call({day:review.day,version:review.version,rows:data}),new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?50:2350))]);
       sync(out);
       busy=false;review=false;
       card(L('讨伐战报','After action'),rows.length+L(' 人归队　功勋 +',' returned · Merit +')+fmt(out.awarded6),groups.filter(g=>g.n).map(g=>g.name+' × '+g.n).join('  /  ')+L(' · 总耐久 −',' · Total uses −')+reviewWear+L('。全员剩 1 HP，未扣治疗费。','. 1 HP each. Healing not charged.'),'close',L('收下战报','Done'));
@@ -160,7 +161,7 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
     if(a==='back'){if(pending||!review)return close();review=false;draw();return;}
     if(a==='send')return send();
     if(a==='review'){
-      review=summary(plan());if(!review.rows.length)return draw();
+      review={...summary(plan()),version:state.version,day:state.day};if(!review.rows.length)return draw();
       card(L('确认派遣','Confirm dispatch'),review.rows.length+L(' 人出征 · 功勋 +',' heroes · Merit +')+fmt(review.total),
         L('每人消耗一次南门机会。','One entry each. ')+review.groups.filter(g=>g.n).map(g=>L('第 '+g.id+' 关 '+g.n+' 人 × '+state.wear[g.id-1],'Stage '+g.id+' '+g.n+' × '+state.wear[g.id-1])).join(' / ')+L('，共消耗 ',' · Total uses ')+review.wear+L(' 点耐久。归队剩 1 HP。治疗另需 ',' · 1 HP. Healing costs ')+review.rows.length*5+L(' 金币，本次不扣。',' gold, not charged now.'),'send',L('确认出征','Confirm'));return;
     }
@@ -178,7 +179,7 @@ export function createLegion({lang,party,call=askOrders,changed=()=>{},art=key=>
     if(stage>=6&&!state.tickets)throw Error('expedition_empty');
     const cost=stage>=6?L('，远征令 −1',' and 1 expedition order'):'';
     open();review=false;
-    card(L('确认亲征','Confirm sortie'),ids.length+L(' 人出战　胜利功勋 +',' heroes · Win +')+fmt(victorySixths(stage,ids.length)),
+    card(L('确认亲征','Confirm sortie'),ids.length+L(' 人出战　胜利功勋 +',' heroes · Win +')+fmt(state.awards?.[stage-1]*ids.length||victorySixths(stage,ids.length)),
       (stage>=6?weather()[zh()?2:3]+' · ':'')+L('每人消耗一次南门机会','One daily entry each')+cost+L('。中途退出不退还，归队剩 1 HP。','. No refund on exit. Return at 1 HP.'),'yes',L('确认出征','Deploy'));
     return new Promise(resolve=>{pending=resolve;});
   }
