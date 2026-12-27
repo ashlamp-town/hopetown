@@ -45,6 +45,7 @@ function getMapTintFilter(unit) {
   }
 }
 
+import {visibleInMist} from '../legion-rules.js';
 export class MapRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -332,6 +333,12 @@ export class MapRenderer {
       this._drawMovementArrow(ctx, previewPath);
     }
 
+    const fog=state.mapDef?.weather===3;
+    if(fog){
+      ctx.fillStyle='rgba(39,55,68,.68)';
+      for(let y=0;y<map.rows;y++)for(let x=0;x<map.cols;x++)
+        if(!visibleInMist(units,x,y))ctx.fillRect(x*TILE_SIZE,y*TILE_SIZE,TILE_SIZE,TILE_SIZE);
+    }
     // 6. Official New-Model Map Units sorted top-to-bottom
     const living = units
       .filter(u => !u.retreated && !u.escaped && u.hp > 0)
@@ -342,6 +349,7 @@ export class MapRenderer {
       });
 
     for (const unit of living) {
+      if(fog&&unit.faction==='enemy'&&!visibleInMist(units,unit.x,unit.y))continue;
       const isSelected = selectedUnit && selectedUnit.id === unit.id;
       this._drawUnit(ctx, unit, isSelected, timeMs);
     }

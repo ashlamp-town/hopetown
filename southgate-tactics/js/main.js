@@ -38,7 +38,9 @@ import {
 } from './nft-loadout.js?v=light1';
 import { createSouthHero, createSouthEnemy, seededEnemySpec, equipSouthWeapon, promotionName, promotionLabel, forecastCrit } from './south-combat.js?v=light1';
 import {heal, recovery, supportOrder, deployedIds} from './engine/cleric.js?v=light1';
-import { makeAtlas } from './atlas.js?v=flow1';
+import { makeAtlas } from './atlas.js?v=legion1';
+import { createLegion, askOrders, orderError } from './legion.js?v=supply1';
+import { weatherMap, weatherUnit, weatherNames, thresholds, visibleInMist } from './legion-rules.js';
 import { parseMapGrid, SOUTH_GATE_MAPS, SOUTH_GATE_TIERS } from './data/maps.js?v=light1';
 import {
   computeEnemyDangerZone,
@@ -54,7 +56,7 @@ import {
 } from './engine/grid.js?v=light1';
 import { decideEnemyAction } from './engine/ai.js?v=light1';
 import { sound } from './engine/audio.js?v=20261223s';
-import { MapRenderer } from './render/mapRenderer.js?v=light1';
+import { MapRenderer } from './render/mapRenderer.js?v=legionlight1';
 import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261223s';
 import { BattleScenePlayer } from './render/battleScene.js?v=flow1';
 
@@ -145,13 +147,18 @@ function nftByTokenId(tokenId) {
   return (appState.nftWallet.list || []).find(n => n.tokenId === tokenId) || null;
 }
 
+function deployBlock(nft,stage){
+  if(nft && (legion.read()?.used.includes(nft.tokenId)||spentIds.has(nft.tokenId)))return 'spent';
+  if(nft && (legion.read()?.wounds?.[nft.tokenId]||nft.hp===1))return 'wounded';
+  return nftDeployBlock(nft,stage);
+}
 function selectedNftIds(mapId) {
   const owned = ownedNftIds();
   const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
   const cur = appState.selectedSquads[mapId] || [];
   return cur
     .filter(id => owned.has(id))
-    .filter(id => !nftDeployBlock(nftByTokenId(id), mapDef))
+    .filter(id => !deployBlock(nftByTokenId(id), mapDef))
     .slice(0, 6);
 }
 
@@ -238,7 +245,7 @@ window.addEventListener('pagehide', savePendingDurability);
 window.addEventListener('beforeunload', savePendingDurability);
 setInterval(savePendingDurability, 1500);
 
-// Mark the town roster at the first committed action. The live battle uses
+// Charge only after confirmation. The live battle uses
 // independent HP and remains playable. Closing a preview costs nothing.
 const spentIds = new Set();
 function commitSortie(){
@@ -298,14 +305,14 @@ function renderNftCard(nft, mapDef, squad) {
   const templateId = templateIdForClass(nft.classKey);
   const h = HERO_TEMPLATES[templateId];
   const portrait = h ? h.portrait : '';
-  const block = nftDeployBlock(nft, mapDef);
+  const block = deployBlock(nft, mapDef);
   const active = squad.includes(nft.tokenId);
   const loadout = buildLoadout(nft);
   const activeKey = chosenLoadoutKey(nft);
   const activeEntry = loadout.find(e => e.key === activeKey) || null;
   const pack = nftPackEntries(nft);
   const equipped = nftEquippedEntry(nft);
-  const blockTag = block === 'downed'
+  const blockTag = (block==='spent'||block==='wounded') ? '<span class="nft-block-tag downed">'+(getLang()==='zh'?(block==='spent'?'今日已出征':'待治疗'):(block==='spent'?'Deployed':'Wounded'))+'</span>' : block === 'downed'
     ? `<span class="nft-block-tag downed">${t('nftDowned')}</span>`
     : (block === 'unpromoted' ? `<span class="nft-block-tag unpromoted">${t('nftNotPromoted')}</span>` : (block === 'hungry' ? `<span class="nft-block-tag hungry">${t('nftHungry')}</span>` : ''));
   const passive = promotionLabel(nft.classKey, nft.promoted, getLang());
@@ -369,12 +376,42 @@ function prepareStage(m){
   renderTownHub();
   document.querySelector('.town-body').scrollTop=0;
 }
+function knownThreats(map,units){
+  const seen=appState.mapDef?.weather===3
+    ? units.filter(u=>u.faction!=='enemy'||visibleInMist(units,u.x,u.y)) : units;
+  return computeEnemyDangerZone(map,seen);
+}
+function knownUnit(x,y){
+  if(appState.mapDef?.weather===3&&!visibleInMist(appState.units,x,y))return null;
+  return getUnitAt(appState.units,x,y);
+}
+function showIntel(stage){
+  const zh=getLang()==='zh',s=legion.read();
+  if(stage<=5)return (zh?'日常讨伐 · 免战 Lv.':'Patrol · Dispatch Lv.')+thresholds[stage-1]+
+    (s?.cleared.includes(stage)?' ✓':zh?' · 需首通':' · Clear first');
+  if(!s)return zh?'精锐远征 · 手动出征':'Elite · Manual only';
+  const w=weatherNames[s.weather];
+  return (zh?'精锐远征 · 令 ':'Expedition · Orders ')+s.tickets+'/3 · '+w[zh?0:1]+' · '+w[zh?2:3];
+}
+let lastOrderDay;
+const legion=createLegion({lang:getLang,party:()=>appState.nftWallet.list,changed:s=>{
+  if(lastOrderDay && s.day!==lastOrderDay)spentIds.clear();
+  lastOrderDay=s.day;
+  for(const stage of s.cleared)appState.clearedMaps.add(SOUTH_GATE_MAPS[stage-1].id);
+  if(!atlasRoot.classList.contains('hidden'))openAtlas.refresh();
+  document.querySelectorAll('[data-order]').forEach(e=>e.textContent=showIntel(Number(e.dataset.order)));
+  if(appState.screen==='town')renderTownHub();
+}});
+function refreshOrders(){
+  if(window.parent!==window) askOrders().then(legion.sync).catch(()=>{});
+}
 const openAtlas=makeAtlas({
+  dispatch:legion.show,intel:showIntel,weather:()=>legion.read()?.weather,
   sound,cleared:appState.clearedMaps,exit:exitToSouthGateMap,language:toggleLang,
   choose:prepareStage,list:()=>prepareStage(null)
 });
 window.addEventListener('keydown',e=>{
-  if(appState.screen!=='town'||e.key!=='Escape')return;
+  if(legion.open()||appState.screen!=='town'||e.key!=='Escape')return;
   if(atlasRoot.classList.contains('hidden'))openAtlas(focusStage);
   else exitToSouthGateMap();
 });
@@ -438,7 +475,7 @@ function renderTownHub() {
       <p class="map-card-desc">${pickText(s.locationDesc)}</p>
       <div class="map-obj-box"><strong>${t('objectiveLabel')}:</strong> ${pickText(s.objectiveText)}</div>
       <div class="sortie-note">${t('fieldReturn')}</div>
-      <div class="south-reward">${pickText(s.rewardText)}</div>
+      <div class="south-reward" data-order="${s.order}">${showIntel(s.order)}</div>
       <div class="lead-picker nft-class-picker">
         <span class="lead-picker-label">${t('squadPickerLabel')} (${squad.length}/6):</span>
         ${renderNftClassColumns(roster, s, squad)}
@@ -462,7 +499,8 @@ function renderTownHub() {
       if (cur.includes(tokenId)) {
         appState.selectedSquads[mapId] = cur.filter(id => id !== tokenId);
       } else {
-        const block = nftDeployBlock(nft, mapDef);
+        const block = deployBlock(nft, mapDef);
+        if(block==='spent'||block==='wounded')return showToast(orderError('south_'+block,getLang()==='zh'));
         if (block === 'downed') {
           showToast(t('nftDownedToast'));
           return;
@@ -568,7 +606,7 @@ function applyGameParty(list) {
   });
   Object.keys(appState.selectedSquads).forEach(mapId => {
     const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId);
-    const deployable = id => owned.has(id) && !nftDeployBlock(nftByTokenId(id), mapDef);
+    const deployable = id => owned.has(id) && !deployBlock(nftByTokenId(id), mapDef);
     const cur = (appState.selectedSquads[mapId] || []).filter(deployable);
     if (!partySelectionPrimed && cur.length === 0) {
       appState.selectedSquads[mapId] = appState.nftWallet.list.filter(n => deployable(n.tokenId)).map(n => n.tokenId).slice(0, 6);
@@ -589,14 +627,14 @@ function showTownScreen() {
   document.getElementById('unit-modal').classList.add('hidden');
   savePendingDurability();
   renderTownHub();
-  openAtlas(appState.mapDef);
+  openAtlas(appState.mapDef);refreshOrders();
   sound.playBgm('town');
 }
 
 // ==================== BATTLE INITIALIZATION ====================
 function requestMeritBegin(stage, tokenIds, loadouts) {
   return new Promise((resolve, reject) => {
-    if (practice || window.parent === window) {
+    if (window.parent === window) {
       resolve({ seed: null, nfts: null });
       return;
     }
@@ -608,6 +646,7 @@ function requestMeritBegin(stage, tokenIds, loadouts) {
       const data = ev && ev.data;
       if (!data || typeof data !== 'object') return;
       if (ev.origin && ev.origin !== location.origin) return;
+      if(ev.source!==window.parent)return;
       if (data.type === 'hopetown-merit-begun') {
         clearTimeout(timer);
         window.removeEventListener('message', onMsg);
@@ -615,17 +654,20 @@ function requestMeritBegin(stage, tokenIds, loadouts) {
       } else if (data.type === 'hopetown-merit-begin-fail') {
         clearTimeout(timer);
         window.removeEventListener('message', onMsg);
-        reject(new Error(data.message || data.error || 'merit begin failed'));
+        const code=data.error==='begin_failed'?data.message:data.error;
+        const known=/^(?:south_|new_day|expedition_empty|rate_limited)/.test(code||'');
+        reject(new Error(known?orderError(code,getLang()==='zh'):(data.message || data.error || 'merit begin failed')));
       }
     }
     window.addEventListener('message', onMsg);
-    window.parent.postMessage({ type: 'hopetown-merit-begin', stage, tokenIds, loadouts: loadouts || {} }, location.origin);
+    window.parent.postMessage({ type: 'hopetown-merit-begin', day:legion.read()?.day, stage, tokenIds, loadouts: loadouts || {} }, location.origin);
   });
 }
 
+let confirmingMarch=false;
 async function startBattle(mapId) {
-  if (campaignBeginPending) return;
-  const mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
+  if (confirmingMarch || campaignBeginPending || legion.open()) return;
+  let mapDef = SOUTH_GATE_MAPS.find(m => m.id === mapId) || SOUTH_GATE_MAPS[0];
   const map = parseMapGrid(mapDef);
   const units = [];
   const chosenSquad = selectedNftIds(mapDef.id);
@@ -644,9 +686,14 @@ async function startBattle(mapId) {
     return;
   }
 
+  confirmingMarch=true;
+  try {
+    if(!await legion.confirm(mapDef.order,chosenSquad))return;
+  } catch(e){showToast(orderError(e,getLang()==='zh'));return;}
+  finally{confirmingMarch=false;}
   resetCampaignTracking();
   let serverNfts = null;
-  if (!practice) {
+  if (window.parent!==window) {
     try {
       // Deployment-screen weapon choice per character, so the server opens with the same gear.
       const loadouts = {};
@@ -657,6 +704,8 @@ async function startBattle(mapId) {
       });
       campaignBeginPending = requestMeritBegin(mapDef.order, chosenSquad.slice(), loadouts);
       const begun = await campaignBeginPending;
+      mapDef=weatherMap(mapDef,begun.weather);
+      if(mapDef.order>=6)legion.read().tickets=Math.max(0,legion.read().tickets-1);
       if (begun && begun.seed != null) {
         currentCampaignId = begun.campaignId || null;
         campaignSeed = begun.seed >>> 0;
@@ -666,6 +715,7 @@ async function startBattle(mapId) {
         if (Array.isArray(begun.nfts) && begun.nfts.length) serverNfts = begun.nfts;
       }
     } catch (err) {
+      refreshOrders();
       showToast((err && err.message) ? String(err.message) : 'merit begin failed');
       return;
     } finally {
@@ -711,6 +761,7 @@ async function startBattle(mapId) {
 
   appState.sortieCommitted=false;
   appState.healFx=null;
+  for(const u of units)weatherUnit(u,mapDef.weather);
   appState.screen = 'battle';
   focusStage=mapDef;
   appState.mapDef = mapDef;
@@ -731,7 +782,7 @@ async function startBattle(mapId) {
   appState.pendingTarget = null;
   appState.foesDefeated = 0;
   appState.alliesRetreated = 0;
-  appState.dangerZone = computeEnemyDangerZone(map, units);
+  appState.dangerZone = knownThreats(map, units);
 
   const leadUnit = units.find(u => u.faction === 'player') || units[0];
   appState.cursor = { x: leadUnit.x, y: leadUnit.y };
@@ -747,7 +798,8 @@ async function startBattle(mapId) {
   updateBattleHud();
   sound.playBgm('battle');
 
-  // Show FE7 opening phase banner & lead character dialogue
+  commitSortie();
+  // Show opening phase banner and lead character dialogue
   runOpeningSequence(leadUnit);
 }
 
@@ -808,7 +860,7 @@ function updateCursorHud() {
   const cost = getMoveCost(terrainId, moveType);
   document.getElementById('th-mov').textContent = cost == null ? '✕' : String(cost);
 
-  const unit = getUnitAt(appState.units, x, y) || appState.selectedUnit;
+  const unit = knownUnit(x,y) || appState.selectedUnit;
   const unitHud = document.getElementById('unit-hud');
   if (!unit) {
     unitHud.classList.add('hidden');
@@ -1417,7 +1469,7 @@ async function executeCombatExchange(attacker, defender) {
     }
   }
 
-  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  appState.dangerZone = knownThreats(appState.map, appState.units);
   updateBattleHud();
 }
 
@@ -1461,7 +1513,7 @@ function finishUnitTurn(unit) {
   appState.previewPath = [];
   appState.targetSet = null;
   appState.pendingTarget = null;
-  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  appState.dangerZone = knownThreats(appState.map, appState.units);
   appState.mode = 'idle';
   updateBattleHud();
 
@@ -1529,7 +1581,7 @@ async function startEnemyPhase() {
 
   appState.phase = 'player';
   for (const u of appState.units) u.acted = false;
-  appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+  appState.dangerZone = knownThreats(appState.map, appState.units);
   updateBattleHud();
 
   await showPhaseBanner('player', appState.turn);
@@ -1560,7 +1612,7 @@ async function spawnReinforcementsForTurn(turnNum) {
       if (!pos) continue;
       const rSeeded = seededEnemySpec(rSpec, tpl, campaignSeed);
       const unit = createSouthEnemy({ ...rSeeded, x: pos.x, y: pos.y }, tpl, appState.mapDef.recLevel);
-      appState.units.push(unit);
+      appState.units.push(weatherUnit(unit,appState.mapDef.weather));
       if (appState.fullAnimations) battlePlayer.preload([unit]);
       spawned.push(unit);
     }
@@ -1572,7 +1624,7 @@ async function spawnReinforcementsForTurn(turnNum) {
       for (const u of spawned) {
         renderer.spawnFloatText(u.x, u.y, t('reinforceFloat'), '#ff7b82');
       }
-      appState.dangerZone = computeEnemyDangerZone(appState.map, appState.units);
+      appState.dangerZone = knownThreats(appState.map, appState.units);
       updateBattleHud();
       await sleep(760);
     }
@@ -1719,7 +1771,7 @@ async function handleTileClick(tx, ty) {
   hideDialogue();
   if (appState.phase !== 'player' || appState.mode === 'busy' || appState.mode === 'ended') return;
 
-  const clickedUnit = getUnitAt(appState.units, tx, ty);
+  const clickedUnit = knownUnit(tx,ty);
 
   // If forecasting or selecting target, clicking a highlighted target selects/confirms it!
   if (appState.mode === 'target_select' || appState.mode === 'forecast') {
@@ -1960,7 +2012,7 @@ canvas.addEventListener('contextmenu', (e) => {
   }
   const tile = renderer.screenToTile(e.clientX, e.clientY, appState.map);
   if (tile) {
-    const u = getUnitAt(appState.units, tile.x, tile.y);
+    const u = knownUnit(tile.x,tile.y);
     if (u) openUnitModal(u);
   }
 });
@@ -2052,7 +2104,7 @@ window.addEventListener('keydown', async (e) => {
     sound.uiCursor();
     updateBattleHud();
   } else if (key === 'i' || key === 'I') {
-    const u = getUnitAt(appState.units, appState.cursor.x, appState.cursor.y) || appState.selectedUnit;
+    const u = knownUnit(appState.cursor.x,appState.cursor.y) || appState.selectedUnit;
     if (u) openUnitModal(u);
   } else if (key === 'Tab') {
     e.preventDefault();
@@ -2188,6 +2240,7 @@ if (new URLSearchParams(location.search).get('lang') === 'en') toggleLang();
 renderTownHub();
 requestAnimationFrame(frame);
 listenForGameParty(applyGameParty);
+refreshOrders();
 applyGameParty(readSavedGameParty());
 openAtlas();
 

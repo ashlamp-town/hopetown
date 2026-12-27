@@ -15,7 +15,7 @@ const notes=[
   ['两关都要拿下。第 4 回合留意后方林地，第 7 回合提防内关骑兵。','Take both gates. Watch the rear woods on turn 4 and inner gates on turn 7.']
 ];
 const colors={'.':'#899461','=':'#e1b677',F:'#314e40',S:'#f1f8fa',M:'#90867a','#':'#384352','~':'#428695',W:'#614f49',G:'#e4a33c',B:'#eace9a'};
-function scout(canvas,m){
+function scout(canvas,m,fog){
   const s=12;
   canvas.width=m.grid[0].length*s;
   canvas.height=m.grid.length*s;
@@ -33,10 +33,10 @@ function scout(canvas,m){
     c.fillStyle=boss?'#762b2e':'#fffcda';c.fillRect(-2,-2,4,4);c.restore();
   }
   m.playerSlots.forEach(p=>pin(p,'#428cf7'));
-  m.enemies.forEach(p=>pin(p,p.id.includes('boss')?'#ffcf55':'#ff5745',p.id.includes('boss')));
+  if(!fog)m.enemies.forEach(p=>pin(p,p.id.includes('boss')?'#ffcf55':'#ff5745',p.id.includes('boss')));
 }
 
-export function makeAtlas({exit,choose,list,language,sound,cleared}){
+export function makeAtlas({exit,choose,list,language,sound,cleared,dispatch,intel,weather}){
   const el=document.getElementById('atlas');
   let selected=0;
   const zh=()=>getLang()==='zh';
@@ -52,9 +52,10 @@ export function makeAtlas({exit,choose,list,language,sound,cleared}){
       <figure><canvas aria-label="${tr('敌我布阵','Deployment')}"></canvas></figure>
       <div class="legend"><span>■ ${tr('我军','Allies')}</span><span>■ ${tr('守军','Foes')} ${m.enemies.length}</span><span>◆ ${tr('首领','Boss')}</span></div>
       <h3>${pickText(m.objectiveText)}</h3>
+      <div class="lg-intel" data-order="${idx+1}">${intel(idx+1)}</div>
       <p>${notes[idx][zh()?0:1]}</p>
       ${m.requiresPromoted?'<b>'+tr('限转职角色','Promoted units only')+'</b>':''}`;
-    scout(el.querySelector('canvas'),m);
+    scout(el.querySelector('canvas'),m,m.order>=6&&weather?.()===3);
   }
   function draw(){
     el.innerHTML=`<div class="land"><div class="sheet" lang="${getLang()}">
@@ -64,12 +65,14 @@ export function makeAtlas({exit,choose,list,language,sound,cleared}){
     <footer>${tr('南门外','South Gate')} <small>${tr('行军图','CAMPAIGN')}</small></footer></div>
     <aside><div class="orders" aria-live="polite"></div>
     <button id="prepare">${tr('编队出征','Prepare squad')}　›</button>
+    <button id="legion-open">⚑　${tr("军团派遣","Legion dispatch")}</button>
     <button id="atlas-list">${tr('全部关卡','All stages')}</button></aside>`;
     el.querySelectorAll('.waypoint').forEach((b,i)=>b.onclick=()=>{
       sound.unlock();sound.uiCursor();inspect(i);
     });
     el.querySelector('#atlas-exit').onclick=exit;
     el.querySelector('#atlas-lang').onclick=()=>{language();draw()};
+    el.querySelector('#legion-open').onclick=dispatch;
     el.querySelector('#atlas-list').onclick=list;
     el.querySelector('#prepare').onclick=()=>choose(maps[selected]);
     inspect(selected);
@@ -82,9 +85,15 @@ export function makeAtlas({exit,choose,list,language,sound,cleared}){
     inspect(order[(order.indexOf(selected)+step+9)%9]);
     el.querySelectorAll('.waypoint')[selected].focus();
   };
-  return function show(stage){
+  function show(stage){
     if(stage)selected=stage.order-1;
     document.querySelectorAll('.town-header,.town-body').forEach(node=>node.inert=true);
     el.classList.remove('hidden');draw();
+  }
+  show.refresh=()=>{
+    if(!el.querySelector('.orders'))return;
+    inspect(selected);
+    el.querySelectorAll('.waypoint i').forEach((pin,i)=>pin.textContent=cleared.has(maps[i].id)?'✓':maps[i].order);
   };
+  return show;
 }
