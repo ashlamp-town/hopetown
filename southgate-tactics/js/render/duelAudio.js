@@ -121,9 +121,25 @@ export class DuelMix {
    for(const s of this.active)s.stop();
    this.active.clear();
  }
- contact(k,pan,c,block,follow){
+ contact(k,pan,c,block,follow,target){
    const [w,,pitch]=kits[k]||kits.sword,v=pitch*(follow?1.078:1),gain=level(k,c);
    const tap=(id,volume,speed,delay,span,filter=0,side=pan)=>this.play(id,gain*volume,speed,side,delay,0,span,filter);
+   if(target&&block){
+     const shield=target==='armor';
+     tap('hit-normal',.52,shield?.81:1.16,0,.09,3600);
+     if(shield)tap('hit-heavy',.51,.89,.003,.19,750);
+     tap('no-damage',.69,shield?.84:1.14,0,.32,-570);
+     this.play('sword-unsheathe',.33,shield?.86:1.23,pan,.013,.032,shield?.41:.24,-790);
+     return;
+   }
+   if(target&&!c){
+     const iron=target==='armor',heavy=k==='fighter'||k==='armor';
+     tap('hit-'+w,.71,v,0,heavy?.29:.17,6000);
+     tap('@'+k+'-hit',.45,v*1.11,.004,.19,-1050);
+     tap('hit-heavy',heavy?.69:.41,v*(heavy?1.1:1.42),.004,heavy?.24:.14,iron?940:620);
+     if(iron)this.play('sword-unsheathe',.3,v,pan,.016,.04,.21,-920);
+     return;
+   }
    if(block){
      tap('hit-normal',.56,.88,.003,.17,3200);
      tap('bow-shoot',.47,.79,0,.13,-800);
@@ -162,8 +178,8 @@ export class DuelMix {
    if(c&&at(72)){
      if(k!=='archer'&&k!=='fighter')this.play('crit-glint',.135,k==='thief'?.85:.68,l,0,0,.23,-940);
      this.play('sword-unsheathe',.18,k==='fighter'?.51:k==='archer'?.84:.62,l,.016,.035,.34,4500);
-     if(k==='fighter')this.play('axe-spin',.12,1.04,l,.08,.014,.46,3100);
-     if(k==='cavalier'||k==='armor')this.play('lance-spin',.12,1.16,l,.07,.035,.39,3300);
+     if(k==='fighter'&&!(m.flow&&m.melee))this.play('axe-spin',.12,1.04,l,.08,.014,.46,3100);
+     if(k==='cavalier'&&!(m.flow&&m.melee)||k==='armor')this.play('lance-spin',.12,1.16,l,.07,.035,.39,3300);
    }
    if(at(wind*(c?.46:.28))){
      if(k==='archer')this.play('bow-draw',.12,1.26,l,0,.08,.17,-1550);
@@ -178,12 +194,12 @@ export class DuelMix {
      if(blink||k==='cavalier')this.play('miss',.18,.68,0,0,0,.19,2400);
    }
    if(at(hit)){
-     if(e.hit)this.contact(k,r,c,e.noDamage,e.isFollowUp);
+     if(e.hit)this.contact(k,r,c,e.noDamage,e.isFollowUp,m.flow&&m.melee?m.b.cls:null);
      else this.play('miss',.32,.68,r,0,.045,.22,3000);
    }
-   if(c&&k==='thief'&&at(release+45))this.play('hit-dagger',.37,1.21,r,0,0,.19);
+   if(c&&k==='thief'&&!m.shadow&&at(release+45))this.play('hit-dagger',.37,1.21,r,0,0,.19);
    if(e.targetDefeated&&at(release+134))this.play('ko-fall',.45,.91,r);
-   if(blink&&at(back))this.play('@'+k+'-attack',.27,1.38,0);
+   if(blink&&!m.shadow&&at(back))this.play('@'+k+'-attack',.27,1.38,0);
    if(!shot&&at(end-108))this.play(step(k),.095,.79,l,0,0,.16,730);
  }
 }

@@ -9,18 +9,49 @@
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#252938 0%,#101621 58%,#090d13);color:#eee3c6;min-height:100svh;display:grid;place-items:center;font:15px/1.45 "Microsoft YaHei",system-ui,sans-serif}main{width:min(96vw,960px,141svh);padding:13px 0 19px}header,.strip,nav,.rack,footer{display:flex;align-items:center;gap:9px}header{margin-bottom:12px}h1{font:700 clamp(19px,2.4vw,26px) Georgia,serif;letter-spacing:.12em;line-height:1.1;margin:0 0 0 7px;color:#ffdfa1}h1:before{content:"◆";color:#cb9646;font-size:.7em;margin-right:10px}a{color:#dec697;text-decoration:none;font-size:14px}header a{margin-left:auto}button{font:inherit;font-weight:600;color:#e8dfce;padding:8px 14px;cursor:pointer;background:linear-gradient(#303744,#1b2230);border:1px solid #51586a;border-radius:3px;box-shadow:inset 0 1px #ffffff10}button:hover,button:focus-visible{color:white;border-color:#ffda8b}button[aria-pressed=true]{background:linear-gradient(155deg,#68472a,#463021);color:#ffe0a2;border-color:#f5c46d;box-shadow:inset 0 0 0 2px #271916}header button{padding:4px 10px;font-size:13px}#screen{border:1px solid #bc965c;outline:3px solid #302920;position:relative;background:#151c24;isolation:isolate;box-shadow:0 13px 40px #05060b77}canvas{display:block;width:100%;image-rendering:pixelated;cursor:pointer}nav{margin:14px 0 12px;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}nav button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:0 3px;height:56px;overflow:hidden}nav img{width:51px;height:52px;object-fit:contain;object-position:center bottom;image-rendering:pixelated}nav span{white-space:nowrap}.strip,.rack{gap:6px}.rack{margin-left:auto}#play{background:linear-gradient(#ffdb8b,#da973a);border:1px solid #ffdb90;box-shadow:inset 0 0 0 2px #6b4525;color:#332014;min-width:100px}#play:hover{filter:brightness(1.12)}footer{margin-top:12px;font-size:13px;color:#a7adba}#tech{color:#ebc47c;letter-spacing:.09em}#hint{margin-left:auto}
 @media(max-width:830px){nav button{height:auto;flex-direction:column;gap:0;font-size:12px;padding:2px 0}nav img{width:40px;height:39px}button{font-size:13px;padding:8px 10px}.strip{flex-wrap:wrap;justify-content:center}.rack{margin:0 auto}footer{font-size:12px}nav{gap:3px}header{gap:5px}h1{margin:0}main{width:96vw}#hint{display:none}nav span{font-size:11px}}
 @media(max-height:540px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 132px;column-gap:12px}header,footer{grid-column:1/3}nav{grid-column:2;grid-row:2;grid-template-columns:1fr 1fr;margin:0;align-self:center}nav button{flex-direction:column;height:auto;font-size:11px}nav img{width:33px;height:33px}#screen{align-self:center}.strip{grid-column:1/3;margin-top:8px}main{max-width:calc(156svh + 56px)}footer{display:none}header{margin-bottom:7px}button{font-size:12px;padding:6px 9px}}
+.vitals{position:absolute;pointer-events:none;inset:auto 0 0;display:flex;justify-content:space-between;padding:4% 3% 1.7%;background:linear-gradient(transparent,#0c0e19ef);font:bold clamp(10px,1.45vw,16px) Georgia,"Microsoft YaHei",serif;color:#ffedc7;text-shadow:1px 2px #101525}
+.unit{width:40%;display:grid;grid-template-columns:auto auto;align-items:center;gap:4px}
+.unit strong{letter-spacing:.12em}.unit span{justify-self:end;font-variant-numeric:tabular-nums}
+.unit:last-child{direction:rtl}.unit:last-child span{direction:ltr}
+.unit i{display:block;grid-column:span 2;width:100%;padding:2px;background:#080e13;border:1px solid #a68353;box-shadow:0 0 0 1px #0b0d18}
+.unit b{display:block;height:clamp(4px,.8vw,8px);background:repeating-linear-gradient(90deg,transparent 0 9px,#16325966 9px 10px),linear-gradient(#b5ffff,#4795f7)}
+.unit:last-child b{background:repeating-linear-gradient(90deg,transparent 0 9px,#75241e66 9px 10px),linear-gradient(#ffe8b0,#f24e32)}
+#moves{flex-wrap:wrap}#moves button{padding-inline:clamp(7px,1.2vw,12px)}
+@media(max-width:830px){#moves{flex-basis:100%}.strip{gap:4px}#moves button{padding-inline:6px}}
+@media(max-width:520px){#moves{display:grid;grid-template-columns:repeat(4,1fr)}.unit{gap:1px}.unit i{padding:1px}header button{font-size:12px}#tech{margin:auto}}
+.compare{display:flex;gap:4px;justify-content:center}
+.compare button{font-size:14px;padding:5px 16px}
+main>.strip{flex-wrap:wrap;justify-content:center}
+#moves{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+#moves button{padding:5px 3px;font-size:13px}
+.rack{flex-wrap:wrap;justify-content:center}
+@media(max-width:830px){
+  #moves{flex:1 0 100%}#moves button{font-size:12px}
+  header{flex-wrap:wrap} .compare button{padding:4px 10px}
+}
+@media(max-width:590px){
+ .compare{order:4;flex-basis:100%;margin:3px auto 0}
+ .compare button{flex:1;max-width:135px;font-size:13px}
+ header button{padding:5px}h1{font-size:16px}
+ #moves button{min-height:34px;line-height:1.15}
+ html[lang=en] #moves button{font-size:11px}
+}
 </style>
 </head>
 <body>
 <main>
-<header><h1 id="title"></h1><a href="../?play=local" id="exit"></a><button id="music"></button><button id="lang"></button></header>
-<section id="screen"><canvas width="832" height="468"></canvas></section>
+<header><h1 id="title"></h1><a href="../?play=local" id="exit"></a><div class="compare"><button id="classic"></button><button id="flow"></button></div><button id="tour"></button><button id="music"></button><button id="lang"></button></header>
+<section id="screen"><canvas width="832" height="468"></canvas>
+<div class="vitals">
+<div class="unit"><strong id="bs-left-name"></strong><span id="bs-left-hp-num"></span><i><b id="bs-left-hp-bar"></b></i></div>
+<div class="unit"><strong id="bs-right-name"></strong><span id="bs-right-hp-num"></span><i><b id="bs-right-hp-bar"></b></i></div>
+</div></section>
 <nav id="units"></nav>
-<div class="strip"><div id="moves" class="strip"></div><div class="rack"><button id="slow">½×</button><button id="play"></button></div></div>
+<div class="strip"><div id="moves" class="strip"></div><div class="rack"><button id="rest"></button><button id="slow">½×</button><button id="play"></button></div></div>
 <footer><strong id="tech"></strong><span id="hint"></span></footer>
 </main>
 <script type="module">
-import {BattleScenePlayer} from './js/render/battleScene.js?v=flow1';
+import {BattleScenePlayer} from './js/render/battleScene.js?v=skill2';
 import {sound} from './js/engine/audio.js?v=20261223s';
 import {setLang} from './js/i18n.js?v=20261223s';
 const $=id=>document.getElementById(id),query=new URLSearchParams(location.search);
@@ -34,12 +65,23 @@ const cast=[
  ['cavalier','骑士','Knight','金翎突阵','Golden Charge',1],
  ['archer','弓箭手','Archer','逐星矢','Starfall',3]
 ];
-const actions=['normal','crit','block','miss','counter'];
-const board=new BattleScenePlayer($('screen'),document.querySelector('canvas'),{persistent:true});
-let index=Math.max(0,cast.findIndex(a=>a[0]===query.get('unit'))),move=actions.includes(query.get('move'))?query.get('move'):'crit',serial=0;
-document.title=$('title').textContent=L('希望镇 · 招式演练','Hope Town · Drills');
+const actions=['normal','crit','block','miss','counter','survive','mirror','finish','parry','sidestep'];
+const board=new BattleScenePlayer($('screen'),document.querySelector('canvas'),{persistent:true,exchange:query.get('version')!=='old'});
+let index=Math.max(0,cast.findIndex(a=>a[0]===(query.get('unit')||'archer'))),move=actions.includes(query.get('move'))?query.get('move'):'crit',serial=0,touring=false;
+document.title=$('title').textContent=L('希望镇 · 必杀演武','Hope Town');
+$('classic').textContent=L('原版','Original');
+$('flow').textContent=L('新版','Revised');
+function compare(value){
+ board.options.exchange=value;
+ $('classic').setAttribute('aria-pressed',String(!value));
+ $('flow').setAttribute('aria-pressed',String(value));
+ query.set('version',value?'new':'old');
+}
+compare(board.options.exchange);
+$('classic').onclick=()=>{compare(false);start()};
+$('flow').onclick=()=>{compare(true);start()};
 $('exit').textContent=L('返回小镇','Town');
-$('hint').textContent=L('按空格重播，点画面跳过。演练不消耗体力和武器。','Space to replay. Tap the scene to skip. No cost or wear.');
+$('hint').textContent=L('点原版或新版重播同一招 · 空格重播 · 点击画面跳过','Compare the same move above · Space to replay · Tap to skip');
 $('lang').textContent=L('EN','中文');
 $('lang').onclick=()=>{query.set('lang',L('en','zh'));query.set('unit',cast[index][0]);query.set('move',move);location.search=query};
 function labelSound(){$('music').textContent=sound.muted?L('静音','Muted'):L('音效开','Sound on')}
@@ -51,7 +93,7 @@ function button(parent,id,label,act,img){
  el.onclick=act;$(parent).append(el);
 }
 cast.forEach(([key,zh,eng],i)=>button('units',key,L(zh,eng),()=>{index=i;start()},true));
-actions.forEach((key,i)=>button('moves',key,L(['普攻','必杀','格挡','闪避','交锋'][i],['Attack','Critical','Block','Evade','Exchange'][i]),()=>{move=key;start()}));
+actions.forEach((key,i)=>button('moves',key,L(['普攻','必杀击倒','格挡','闪避','反击追击','必杀回位','镜像对决','普攻击倒','格挡反击','闪避反击'][i],['Strike','Finisher','Block','Evade','Exchange','Riposte','Mirror','K.O.','Parry','Dodge + hit'][i]),()=>{move=key;start()}));
 $('slow').setAttribute('aria-pressed','false');
 $('slow').onclick=()=>{board.options.speed=board.options.speed===1?.5:1;$('slow').setAttribute('aria-pressed',board.options.speed===.5);if(!board.running)start()};
 function data(){
@@ -59,21 +101,60 @@ function data(){
  for(const el of $('units').children)el.setAttribute('aria-pressed',key===el.id);
  for(const el of $('moves').children)el.setAttribute('aria-pressed',move===el.id);
  $('tech').textContent=L(zh,eng)+'  /  '+L(name,english);
- const unit=(cls,faction)=>({classId:cls,faction,hp:48,maxHp:48});
- const attacker=unit(key,'player'),defender=unit(key==='armor'?'fighter':'armor','enemy');
- const events=[{side:'attacker',crit:move==='crit',hit:move!=='miss',noDamage:move==='block',targetHpBefore:48,actualDamage:move==='crit'?37:['miss','block'].includes(move)?0:12}];
- if(move==='counter')events.push({side:'defender',hit:true,actualDamage:9,targetHpBefore:48},{side:'attacker',hit:true,isFollowUp:true,crit:true,actualDamage:36,targetHpBefore:36,targetDefeated:true});
+ const unit=(cls,faction,facing)=>{
+   const [,cn,n]=cast.find(c=>c[0]===cls);
+   return {id:cls+'_'+facing,side:facing===1?'B':'R',classId:cls,faction,facing,hp:48,maxHp:48,name:L(cn,n)};
+ };
+ const mirror=move==='mirror',bandit=key==='sword'&&!mirror;
+ const clash=move==='parry'||move==='sidestep';
+ const bowDuel=key==='archer'&&(clash||['counter','survive'].includes(move));
+ const attacker=unit(key,'player',mirror?-1:1),defender=unit(mirror||bandit||bowDuel?key:key==='armor'?'fighter':'armor','enemy',-attacker.facing);
+ attacker.name=L(['里奥','妮可','巴顿','玛尔塔','西奥多','希尔薇'][index],['Leo','Nicole','Barton','Marta','Theodore','Sylvie'][index]);
+ if(bowDuel)Object.assign(defender,{name:L('山贼弓手','Bandit Archer'),battleSpriteSrc:'../assets/units/enemies/stand-bandit-bow-r.png'});
+ if(bandit)Object.assign(defender,{name:L('山贼刀手','Brigand'),battleSpriteSrc:'../assets/units/enemies/stand-bandit-sword-r.png'});
+ if(move==='finish')defender.hp=12;
+ if(move==='crit')defender.hp=36;
+ const crit=move==='crit'||move==='survive'||mirror;
+ const events=[{side:'attacker',crit,hit:move!=='miss'&&move!=='sidestep',noDamage:move==='block'||move==='parry',targetHpBefore:defender.hp,
+   targetDefeated:move==='crit'||move==='finish',actualDamage:crit?36:clash||['miss','block'].includes(move)?0:12}];
+ if(clash||['counter','survive','mirror'].includes(move))events.push({side:'defender',hit:true,actualDamage:9,targetHpBefore:48});
+ if(move==='counter')events.push({side:'attacker',hit:true,isFollowUp:true,crit:true,actualDamage:36,targetHpBefore:36,targetDefeated:true});
+ for(const u of [attacker,defender]){
+   const prefix='bs-'+(u.facing===1?'left':'right');
+   $(prefix+'-name').textContent=u.name;
+   $(prefix+'-hp-num').textContent=u.hp+' / '+u.maxHp;
+   $(prefix+'-hp-bar').style.width=100*u.hp/u.maxHp+'%';
+ }
  return {attacker,defender,landscape,result:{forecast:{attacker:{},defender:{}},events}};
 }
-function ready(){$('play').textContent=L('▶  播放','▶  Play')}
+function tourLabel(){$('tour').textContent=touring?L('停止连播','Stop'):L('六人连播','Play all')}
+function ready(){$('play').textContent=L('▶  播放','▶  Play');touring=false;tourLabel()}
 let pending=Promise.resolve();
 function start(){
- sound.unlock();board.skip();board.mix.stop();
+ touring=false;tourLabel();sound.unlock();board.skip();board.mix.stop();
  const n=++serial,scene=data();
  $('play').textContent=L('↻  重播','↻  Replay');
  pending=pending.then(async()=>{if(n===serial)await board.play(scene)}).catch(e=>{console.error(e);$('hint').textContent=L('演练中断，请刷新后重试','Refresh to retry')}).finally(()=>{if(n===serial)ready()});
 }
 $('play').onclick=start;
+$('tour').onclick=()=>{
+ if(touring){$('rest').click();return}
+ sound.unlock();board.skip();board.mix.stop();touring=true;tourLabel();
+ const n=++serial;
+ pending=pending.then(async()=>{
+   for(const i of [5,1,4,2,3,0]){
+     if(n!==serial)break;
+     index=i;move='crit';
+     await board.play(data());
+   }
+ }).catch(e=>{console.error(e);$('hint').textContent=L('演练中断，请刷新后重试','Refresh to retry')}).finally(()=>{if(n===serial)ready()});
+};
+$('rest').textContent=L('站姿','Idle');
+$('rest').onclick=()=>{
+ touring=false;tourLabel();board.skip();board.mix.stop();
+ const n=++serial;
+ pending=pending.then(async()=>{if(n===serial){await board.still(data(),()=>serial===n);ready()}});
+};
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();start()}});
 ready();board.still(data(),()=>serial===0);
 </script>

@@ -172,5 +172,28 @@ export function reaction(m,t){
      i=frame(guards[b.cls],.93*(1-ease((regain-.54)/.41)));
    }
  }
- return {x,y,i,alpha,tilt,flash:e.hit&&h>=0&&h<(c?58:35)};
+ let flash=e.hit&&h>=0&&h<(c?58:35);
+ if(m.flow&&b.meleeArt&&b.cls==='armor'){
+   if(!e.hit){
+     const shift=ease((h+169)/166)*(1-ease((h-142)/220));
+     x=b.home+dir*(m.shot?14:76)*shift;
+     y=0;tilt=-.027*shift;
+   }else if(e.noDamage){
+     const press=ease((h+14)/54)*(1-ease((h-65)/176));
+     x=b.home+dir*8*press;
+     y=0;tilt=-.044*press;flash=false;
+   }else if(!e.targetDefeated){
+     x=b.home+(x-b.home)*(c?.81:.55);y*=.2;tilt*=.6;
+   }
+ }
+ if(m.flow&&m.melee&&c&&k==='thief'){
+   for(const [f,d] of [[58,1],[76,-1]]){
+     const age=t*.06-f;
+     if(age<0||age>=5)continue;
+     const tap=1-ease(age/5);
+     x+=dir*d*tap*(b.cls==='armor'?8:14);
+     tilt-=d*.045*tap;
+   }
+ }
+ return {x,y,i,alpha,tilt,flash};
 }

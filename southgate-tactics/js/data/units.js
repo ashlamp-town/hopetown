@@ -591,7 +591,7 @@ export function createUnitInstance(id, template, config) {
     promoted = false;
   }
 
-  const chosenWeaponId = config.weaponId || template.weaponId;
+  let chosenWeaponId = config.weaponId || template.weaponId;
   if (!chosenWeaponId) {
     chosenWeaponId = defaultWeaponForClassAndLevel(template.classId, level);
   }

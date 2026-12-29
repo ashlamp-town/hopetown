@@ -3,9 +3,17 @@ import {drawSideCart} from './cart.js?v=20261223s';
 import {pickText,t} from '../i18n.js?v=20261223s';
 import {sound} from '../engine/audio.js?v=20261223s';
 import {poses} from '../../assets/motion/poses.js?v=20261223s';
-import {DuelMix} from './duelAudio.js?v=flow1';
-import {plan,actor,reaction,ease} from './duelMotion.js?v=flow1';
+import {DuelMix} from './duelAudio.js?v=skill2';
+import {plan,actor,reaction,ease} from './duelMotion.js?v=skill2';
 import {atmosphere,ground,dust,windup,trails,impact,captions} from './duelFx.js?v=flow1';
+import {isSwordsman,swordPlan,drawSwordScene,drawSwordGuard,drawSabre} from './swordScene.js?v=skill2';
+import {warmSwordSound,tickSwordSound} from './swordSound.js?v=gold1';
+import {isArcher,bowPlan,bowPose,drawBow,bowGuard,bowEffects,bowPortrait} from './bowScene.js?v=skill2';
+import {tickBowSound} from './bowSound.js?v=star1';
+import {meleeKey,meleePlan,meleePose,meleeCel,meleeGuard} from './melee.js?v=skill2';
+import {extraFx,extraSound,showEyes} from './meleeFx.js?v=skill2';
+import {linkExchange,tempo,shieldContact} from './exchange.js?v=skill2';
+import {shadowFx,shadowSound} from './shadow.js?v=skill2';
 
 const images=new Map();
 function load(src){
@@ -18,6 +26,20 @@ function load(src){
   return images.get(src);
 }
 const atlas='../assets/ui/duel-landscapes.webp';
+function extraArt(root,k){
+  return Promise.all([load(root+'assets/gold/'+k+'-duel.webp'),load(root+'assets/gold/gaze.webp')]);
+}
+function bowArt(root){
+  return Promise.all([load(root+'assets/gold/sylvie.webp'),load(root+'assets/gold/sylvie-eyes.webp')]);
+}
+async function swordArt(root){
+  const [actors,eyes,dawn]=await Promise.all(['actors','eyes','dawn'].map(name=>load(root+'assets/gold/'+name+'.webp')));
+  return actors&&eyes?{actors,eyes,dawn}:null;
+}
+function stage(scene,seed,art,backup,sword){
+  const dawn=scene===0&&sword?.dawn;
+  return {scene,seed,sword,Y:scene===3?389:394,bg:dawn||art||backup,atlas:!!art&&!dawn,clock:0};
+}
 function motionKey(unit){
   if(unit.still)return null;
   const cls=unit.battleSpriteClass||unit.classId;
@@ -28,12 +50,14 @@ const motionSheet=(key,root)=>!poses[key]?Promise.resolve(null):load(root+'asset
 async function fighter(unit,stats,options){
   const cls=unit.battleSpriteClass||unit.classId,dir=unit.facing||(unit.faction==='player'?-1:1);
   const key=motionKey(unit),pack=poses[key];
-  const img=await motionSheet(key,options.root);
+  const role=meleeKey(unit);
+  const [img,[sylvie,bowEyes],[meleeArt,eyes]]=await Promise.all([motionSheet(key,options.root),
+    isArcher(unit)?bowArt(options.root):[],role?extraArt(options.root,role):[]]);
   const fallback=img?null:await load(unit.battleSpriteSrc||options.root+'../assets/units/stand-'+cls+'-r.webp');
   const extra=unit.extraFrames?await Promise.all(unit.extraFrames.map(load)):null;
   const prefix=dir===1?'left':'right';
-  return {unit,cls,stats,dir,staticArt:!!unit.still,extra,onHp:options.onHp,home:416-dir*202,cart:unit.weapon?.id==='arena_cart',hp:unit.hp,maxHp:unit.maxHp,img,fallback,...pack,
-    bar:document.getElementById('bs-'+prefix+'-hp-bar'),num:document.getElementById('bs-'+prefix+'-hp-num')};
+  return {unit,cls,key,sylvie,bowEyes,hero:isSwordsman(unit),stats,dir,staticArt:!!unit.still,extra,onHp:options.onHp,home:416-dir*202,cart:unit.weapon?.id==='arena_cart',hp:unit.hp,maxHp:unit.maxHp,img,fallback,...pack,
+    meleeArt,eyes,bar:document.getElementById('bs-'+prefix+'-hp-bar'),num:document.getElementById('bs-'+prefix+'-hp-num')};
 }
 function drawUnit(g,f,p,Y,ghost=false,released=false,m=null,t=0){
   if(p.alpha<.01)return;
@@ -52,41 +76,67 @@ function drawUnit(g,f,p,Y,ghost=false,released=false,m=null,t=0){
   }
 }
 function paint(g,s,m,t){
+  if(m.gold)return drawSwordScene(g,s,m,t,(ctx,u,q,y)=>{
+    if(!meleeGuard(ctx,u,q,y,m,t)&&!bowGuard(ctx,u,q,y,m,t))drawUnit(ctx,u,q,y);
+  });
   const {e,k,c,a,b,hit,release,wind,dir}=m;
   const {scene,Y,seed,bg,clock}=s,h=t-hit;
-  const p=actor(m,t),q=reaction(m,t);
+  const p=m.melee?meleePose(m,t):m.bow?bowPose(m,t):actor(m,t),q=reaction(m,t);
+  if(a.meleeArt&&e.broke)p.i=0;
   if(a.extra&&t>0&&t<m.end-112)p.i=t<wind*.38?0:t<hit-55?1:t<release+144?c?3:2:1;
   const charge=ease(t/wind)*(1-ease((t-release)/303));
   const kick=e.hit&&h>=0?(1-ease(h/(c?310:172)))*(e.noDamage?.21:c?1:.47):0;
   const zoom=1+(c?.098:.036)*charge+.042*kick;
   const center=416+dir*charge*(-112+272*ease((t-wind)/(hit-wind)));
-  const shake=kick*Math.sin(1.5+h*.133);
+  const slam=m.melee&&c&&k==='armor'&&t>=46000/60?1-ease((t-46000/60)/111):0;
+  const shake=kick*Math.sin(1.5+h*.133)+.46*slam*Math.sin(t*.2);
   g.save();g.imageSmoothingEnabled=false;
-  g.translate(center+dir*shake*8,270+(m.heavy?8:4)*kick*Math.sin(h*.17));
+  const lift=m.flow&&m.melee&&k==='fighter'&&c?(zoom-1)*240*ease((t*.06-22)/12)*(1-ease((t*.06-41)/17)):0;
+  g.translate(center+dir*shake*8,270+lift+(m.heavy?8:4)*kick*Math.sin(h*.17)+5*slam*Math.sin(t*.16));
   g.scale(zoom,zoom);g.translate(-center,-270);
   if(bg&&s.atlas)g.drawImage(bg,scene%2*836+2,Math.floor(scene/2)*470+2,832,466,0,0,832,468);
   else if(bg)g.drawImage(bg,0,0,832,468);
   else{g.fillStyle='#293244';g.fillRect(0,0,832,468)}
   atmosphere(g,scene,clock+t,seed,(c?.57:.12)*charge);
-  windup(g,m,t,p,Y,seed);
-  ground(g,b,q,Y,scene);ground(g,a,p,Y,scene);
+  if(!m.bow&&!m.shadow)windup(g,m,t,p,Y,seed);
+  if(m.bow&&c){
+    if(!m.flow)dust(g,a.home+dir*109,Y,(t-655)/290,dir,seed,scene>1);
+    dust(g,a.home-dir*26,Y,(t-wind)/305,-dir,seed+5,scene>1);
+  }
+  ground(g,b,q,Y,b.sylvie||b.meleeArt?0:scene);ground(g,a,p,Y,a.sylvie||a.meleeArt?0:scene);
+  if(scene===3&&(a.sylvie||b.sylvie||a.meleeArt||b.meleeArt)){
+    g.save();g.translate(0,Y+6);g.scale(1,-.45);g.globalAlpha=.14;
+    if(a.sylvie)drawBow(g,m,m.bow?p:{x:a.home,i:'i0'},0);
+    if(b.sylvie)bowGuard(g,b,q,0,m,t);
+    if(a.meleeArt)meleeCel(g,a,p,0);
+    if(b.meleeArt)meleeGuard(g,b,q,0,m,t);
+    g.restore();
+  }
   if(!m.shot&&!e.broke){
     dust(g,a.home,Y,(t-wind)/320,dir,seed,scene>1);
     dust(g,a.home,Y,(t-m.end+121)/241,-dir,seed,scene>1);
     if(c&&k==='armor')dust(g,a.home+dir*42,Y,(t-wind*.78)/279,dir,seed,scene>1);
   }
   if(e.hit)dust(g,b.home,Y,(t-release)/360,-dir,seed+8,scene>1);
-  if(!e.broke&&!m.shot&&t>wind&&(t<hit+83||m.blink&&t<release+205)){
+  if(m.flow&&!e.hit&&b.meleeArt&&b.cls==='armor'&&!m.shot&&!e.broke)
+    dust(g,b.home+dir*40,Y,(h+78)/320,dir,seed+9,scene>1);
+  if(!m.shadow&&!e.broke&&!m.shot&&t>wind&&(t<hit+83||m.blink&&t<release+205)){
     for(let j=c?4:2;j>0;j--){
-      const prev=actor(m,t-j*24);
+      const prev=m.melee?meleePose(m,t-j*24):actor(m,t-j*24);
       if(Math.abs(prev.x-p.x)<9)continue;
-      prev.ghostTint=c;prev.alpha*=(c?.31:.15)/j;drawUnit(g,a,prev,Y,true,false,m,t-j*24);
+      prev.ghostTint=c;prev.alpha*=(c?.31:.15)/j;
+      if(!meleeCel(g,a,prev,Y,true)&&!drawSabre(g,s,m,t-j*24,prev))drawUnit(g,a,prev,Y,true,false,m,t-j*24);
     }
   }
   if(c&&h>=0&&h<34){g.fillStyle='#08081bd4';g.fillRect(0,0,832,468)}
-  drawUnit(g,b,q,Y);
-  drawUnit(g,a,p,Y,false,t>=wind,m,t);
-  if(e.broke){ /* The event consumes a turn without swinging. */ }else if(k==='priest'){
+  if(m.bow&&!e.hit)bowEffects(g,m,t,p,Y);
+  if(!drawSwordGuard(g,s,m,t,q)&&!bowGuard(g,b,q,Y,m,t)&&!meleeGuard(g,b,q,Y,m,t))drawUnit(g,b,q,Y);
+  if(m.bow)drawBow(g,m,p,Y);
+  else if(a.sylvie&&e.broke)drawBow(g,m,{i:'i0',x:a.home},Y);
+  else if(!meleeCel(g,a,p,Y)&&!drawSabre(g,s,m,t,p))drawUnit(g,a,p,Y,false,t>=wind,m,t);
+  if(e.broke){ /* The event consumes a turn without swinging. */ }
+  else if(m.bow){if(e.hit)bowEffects(g,m,t,p,Y)}
+  else if(k==='priest'){
     const d=Math.min(1,Math.max(0,(t-wind)/(hit-wind)));
     const x=a.home+dir*62,y=Y-146,tx=b.home+(e.hit?0:dir*104);
     g.save(); g.globalAlpha=charge;g.globalCompositeOperation='lighter';
@@ -100,17 +150,37 @@ function paint(g,s,m,t){
       g.fillRect(l-3,-29,6,58);g.fillRect(l-17,-8,34,5);
     }
     g.restore();
+  }else if(m.shadow){
+    shadowFx(g,m,t,p,Y);
+  }else if(m.melee){
+    extraFx(g,m,t,p,Y);
+    if(c&&(k==='armor'||k==='cavalier'&&(!m.flow||t>=wind)))trails(g,m,t,p,Y,seed);
   }else trails(g,m,t,p,Y,seed);
-  impact(g,m,t,Y,seed);
+  if(!shieldContact(g,m,t,Y))impact(g,m,t,Y,seed);
   g.restore();
   if(c&&h>=34&&h<87&&e.hit){
     g.fillStyle='rgba(255,244,210,'+.32*(1-(h-34)/53)+')';g.fillRect(0,0,832,468);
   }
-  captions(g,m,t);
+  if(m.melee&&c&&a.eyes){
+    showEyes(g,m,t);
+    if(h>=0)captions(g,{...m,release:-200},t);
+  }else if(m.bow&&c&&a.bowEyes){
+    bowPortrait(g,m,t);
+    if(h>=0)captions(g,{...m,release:-200},t);
+  }else captions(g,m,t);
+}
+function soundAt(m,prev,t,mix){
+  if(!tickBowSound(mix,m,prev,t)&&(!m.gold||!tickSwordSound(mix,m,prev,t)))mix.tick(m,prev,t);
+  if(m.shadow)shadowSound(mix,m,prev,t);
+  else extraSound(mix,m,prev,t);
 }
 function tick(m,prev,t,mix){
+  soundAt(m,prev,t,mix);
+  if(m.reply&&t>=m.cue)soundAt(m.reply,prev-m.cue,t>=m.end?m.reply.entry:t-m.cue,mix);
+  tickHp(m,t);
+}
+function tickHp(m,t){
   const {e,b,hit}=m;
-  mix.tick(m,prev,t);
   if(e.hit&&t>=hit){
     const hp=Math.max(0,Math.round(e.targetHpBefore-e.actualDamage*ease((t-hit-24)/214)));
     if(hp!==b.hp){
@@ -125,8 +195,11 @@ function tick(m,prev,t,mix){
 export class BattleScenePlayer {
   static prepare(keys,root=''){
     load(root+atlas);
-    for(const k of keys)motionSheet(k,root);
-    new DuelMix(sound,root).warm(keys);
+    for(const k of keys){motionSheet(k,root);if(meleeKey({classId:k}))extraArt(root,k)}
+    const mix=new DuelMix(sound,root);
+    mix.warm(keys);
+    if(Array.from(keys).includes('sword')){swordArt(root);warmSwordSound(mix,root)}
+    if(Array.from(keys).includes('archer'))bowArt(root);
   }
   constructor(overlayEl,canvasEl,options={}){
     this.options={root:'',speed:1,...options};
@@ -141,6 +214,9 @@ export class BattleScenePlayer {
   // Decode only the current roster. play() reuses these promises, even on a fast first attack.
   preload(units){
     load(this.options.root+atlas);
+    if(units.some(isSwordsman)){swordArt(this.options.root);warmSwordSound(this.mix,this.options.root)}
+    if(units.some(isArcher))bowArt(this.options.root);
+    for(const k of new Set(units.map(meleeKey)))if(k)extraArt(this.options.root,k);
     this.mix.warm(units.map(u=>u.battleSpriteClass||u.classId));
     for(const key of new Set(units.map(motionKey)))motionSheet(key,this.options.root);
   }
@@ -151,32 +227,48 @@ export class BattleScenePlayer {
     document.addEventListener('visibilitychange',hidden);
     try{
       const opt=this.options;
-      const warmed=this.mix.warm([attacker,defender].map(u=>u.battleSpriteClass||u.classId));
-      const [A,B,art]=await Promise.all([fighter(attacker,result.forecast.attacker,opt),fighter(defender,result.forecast.defender,opt),load(opt.root+atlas),
+      const useSword=[attacker,defender].some(isSwordsman);
+      const warmed=Promise.all([this.mix.warm([attacker,defender].map(u=>u.battleSpriteClass||u.classId)),useSword&&warmSwordSound(this.mix,opt.root)]);
+      const [A,B,art,sword]=await Promise.all([fighter(attacker,result.forecast.attacker,opt),fighter(defender,result.forecast.defender,opt),load(opt.root+atlas),
+        useSword?swordArt(opt.root):null,
         Promise.race([warmed,new Promise(resolve=>setTimeout(resolve,155))])]);
-      const state={left:A.dir===1?A:B,right:A.dir===1?B:A,scene:landscape,Y:landscape===3?389:394,
-        bg:art||await load(bgUrl),atlas:!!art,clock:0,seed};
+      const state={...stage(landscape,seed,art,art?null:await load(bgUrl),sword),left:A.dir===1?A:B,right:A.dir===1?B:A};
       if(this.fastForward)return;
       this.overlay.dataset.landscape=String(landscape);
       this._updateDomHud(state);
       this.overlay.classList.remove('hidden');
-      for(const ev of result.events){
-        if(this.fastForward)break;
-        const m=ev.side==='attacker'?plan(A,B,ev):plan(B,A,ev);
-        const lead=state.clock?56:158;
+      const turns=result.events.map(ev=>{
+        const move=ev.side==='attacker'?plan(A,B,ev):plan(B,A,ev);
+        return meleePlan(bowPlan(swordPlan(move,state,opt.root)),opt.exchange!==false);
+      });
+      if(opt.exchange!==false)linkExchange(turns);
+      for(let i=0;i<turns.length;i++){
+        const m=turns[i],ev=m.e;
+        if(this.fastForward){
+          tickHp(m,m.end);
+          if(opt.persistent&&i===result.events.length-1)paint(this.ctx,state,m,m.end);
+          continue;
+        }
+        const lead=!i?158:m.flow?0:56;
+        if(m.entry)state.clock-=m.entry;
+        const motion=m.c?'crit':!ev.hit?'miss':ev.noDamage?'block':'normal';
+        this.overlay.dataset.swordMotion=m.gold?motion:'legacy';
+        this.overlay.dataset.bowMotion=m.bow?motion:'legacy';
+        this.overlay.dataset.technique=m.melee?m.k+'-'+motion:'legacy';
         this.overlay.dataset.acting=m.dir===1?'left':'right';
         await new Promise((done,fail)=>{
-          let last,prior=-lead-1,frame;
+          let last,prior=m.entry||(-lead-1),frame;
           this.cancel=()=>{cancelAnimationFrame(frame);done()};
           const draw=now=>{
             if(this.fastForward)return done();
             try{
               // Advance by actual refresh intervals. Keep the impact hold even
               // when a slower device has to skip an intermediate drawing.
-              const delta=last==null?1:Math.max(0,Math.min(46,(now-last)*this.options.speed));
+              const delta=last==null?1:Math.max(0,Math.min(46,(now-last)*this.options.speed*tempo(m,prior)));
               last=now;
               const projected=Math.min(m.end,prior+delta);
-              const t=prior<m.hit&&projected>=m.hit?m.hit:projected;
+              const cut=m.bow&&prior<m.wind?m.wind:m.gold&&m.c?(prior<1100?1100:prior>=m.hit?m.hit+1000/60:m.hit):m.hit;
+              const t=prior<cut&&projected>=cut?cut:projected;
               tick(m,prior,t,this.mix);
               paint(this.ctx,state,m,t);
               prior=t;
@@ -186,7 +278,11 @@ export class BattleScenePlayer {
           frame=requestAnimationFrame(draw);
         });
         this.cancel=null;
-        state.clock+=m.end+56;
+        if(this.fastForward){
+          tickHp(m,m.end);
+          if(opt.persistent&&i===result.events.length-1)paint(this.ctx,state,m,m.end);
+        }
+        state.clock+=m.end+(m.flow?0:56);
       }
     }finally{
       document.removeEventListener('visibilitychange',hidden);
@@ -284,9 +380,11 @@ export class BattleScenePlayer {
   }
   async still({attacker,defender,result,landscape=0},valid){
     const opt=this.options;
-    const [a,b,bg]=await Promise.all([fighter(attacker,{},opt),fighter(defender,{},opt),load(opt.root+atlas)]);
+    const [a,b,bg,sword]=await Promise.all([fighter(attacker,{},opt),fighter(defender,{},opt),load(opt.root+atlas),
+      [attacker,defender].some(isSwordsman)?swordArt(opt.root):null]);
     if(this.running||!valid())return;
-    const m=plan(a,b,result.events[0]);
-    paint(this.ctx,{scene:landscape,Y:landscape===3?389:394,bg,atlas:true,clock:0,seed:43127},m,0);
+    const state=stage(landscape,43127,bg,null,sword);
+    const m=meleePlan(bowPlan(swordPlan(plan(a,b,result.events[0]),state,opt.root)));
+    paint(this.ctx,state,m,0);
   }
 }
