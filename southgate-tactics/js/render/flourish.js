@@ -1,5 +1,5 @@
 import {cels} from './meleeFrames.js?v=cast1';
-import {ease,sat} from './duelMotion.js?v=skill2';
+import {ease,sat} from './duelMotion.js?v=20261230a';
 
 // Weapon motions use the same local, right-facing space as the character cels.
 // Render the free hand and weapon separately until the grip closes again.

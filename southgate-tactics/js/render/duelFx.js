@@ -1,5 +1,5 @@
-import {sat,ease} from './duelMotion.js?v=flow1';
-import {getLang} from '../i18n.js?v=20261223s';
+import {sat,ease} from './duelMotion.js?v=20261230a';
+import {getLang} from '../i18n.js?v=20261230a';
 const tau=2*Math.PI;
 const tint={priest:'#fff2a0',sword:'#ffe068',thief:'#c395ff',armor:'#ff9c46',fighter:'#ff642a',archer:'#68ffeb',cavalier:'#ffcc64'};
 const names={priest:['圣光','Radiance'],sword:['一线金','Golden Edge'],archer:['逐星矢','Starfall'],armor:['叩城','Gatebreaker'],thief:['影返','Shadow Step'],fighter:['断梁','Earthsplitter'],cavalier:['金翎突阵','Golden Charge']};

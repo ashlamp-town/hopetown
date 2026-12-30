@@ -120,6 +120,8 @@ function sanitizeNft(raw){
     spd,
     luck,
     def,
+    mag: raw.mag == null ? undefined : finiteInt(raw.mag,0,0,99),
+    res: raw.res == null ? undefined : finiteInt(raw.res,0,0,99),
     weaponId,
     weaponUses,
     equippedRowId:raw.equippedRowId!=null&&raw.equippedRowId!==''?raw.equippedRowId:null,

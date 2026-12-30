@@ -15,7 +15,7 @@ import {
   getEffectiveStats,
   resolveCombat
 } from '../lib/combat.js?v=light1';
-import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=light1';
+import { getLang, pickText, STRINGS, t, toggleLang } from './i18n.js?v=20261230a';
 import { getMoveCost, TERRAINS } from './data/terrains.js?v=20261223s';
 import { CLASS_MOVE, ENEMY_TEMPLATES, HERO_TEMPLATES } from './data/units.js?v=light1';
 import { listenForGameParty, readSavedGameParty, templateIdForClass } from './nft-roster.js?v=light1';
@@ -278,7 +278,8 @@ function escapeHtml(value) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function weaponLabel(id) {

@@ -1,4 +1,4 @@
-import {equip,loadout,preview} from './rules.js?v=20261223s';
+import {equip,loadout,preview} from './rules.js?v=20261230a';
 import {forShot,targets} from './siege.js?v=20261223s';
 
 // Each row uses the exact attack origin and combat forecast used by the ranked match.

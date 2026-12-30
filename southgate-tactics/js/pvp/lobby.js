@@ -1,4 +1,4 @@
-import {pickText as txt} from '../i18n.js?v=20261223s';
+import {pickText as txt} from '../i18n.js?v=20261230a';
 import {HERO_TEMPLATES} from '../data/units.js?v=20261223s';
 import {maps,rotation} from '../data/pvpMaps.js?v=20261223s';
 import {templateIdForClass} from '../nft-roster.js?v=20261223s';
@@ -9,8 +9,8 @@ import {
   mainGameWeapon,
   nftCanUseWeapon
 } from '../nft-loadout.js?v=20261223s';
-import {CAPACITY,SQUAD_SIZE} from './rules.js?v=arena6';
-import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=arena6';
+import {CAPACITY,SQUAD_SIZE} from './rules.js?v=20261230a';
+import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=20261230a';
 
 function defaultWeaponKey(nft,preferred){
   const list=buildLoadout(nft).map(e=>({

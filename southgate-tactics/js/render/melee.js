@@ -1,7 +1,7 @@
 import {cels} from './meleeFrames.js?v=cast1';
 import {shadowSeq,shadowPose} from './shadow.js?v=skill2';
 import {drawFlourish} from './flourish.js?v=skill2';
-import {ease,sat} from './duelMotion.js?v=skill2';
+import {ease,sat} from './duelMotion.js?v=20261230a';
 // Each action has a drawing track and a world-space foot track. Distances always
 // increase towards the victim, including during a red-side replay.
 const ms=n=>n*1000/60;

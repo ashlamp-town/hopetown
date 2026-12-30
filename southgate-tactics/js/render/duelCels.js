@@ -1,6 +1,6 @@
 // Hinge coordinates are relative to the foot anchor of the hand-painted
 // hero cel. Draw the near arm in sections so the grip stays on the weapon.
-import {ease,sat} from './duelMotion.js?v=flow1';
+import {ease,sat} from './duelMotion.js?v=20261230a';
 
 function rect(g,f,i,x=-210,y=-280,X=236,Y=1,dx=0,dy=0){
  const [sx,sy,w,h,ax]=f.frames[i];

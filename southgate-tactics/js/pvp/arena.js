@@ -1,9 +1,9 @@
-import {getLang,setLang,toggleLang} from '../i18n.js?v=20261223s';
+import {getLang,setLang,toggleLang} from '../i18n.js?v=20261230a';
 import {sound} from '../engine/audio.js?v=20261223s';
-import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=arena6';
+import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=20261230a';
 import {fetchLocks,RankedLink,readAccountSession,savedMatch,forgetMatch,fetchArenaStats} from './link.js?v=arena6';
 import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=arena6';
-import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=arena6';
+import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20261230a';
 import {fullPlayback,savePlayback} from '../render/playback.js?v=20261223s';
 import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261223s';
 import * as board from './board.js?v=skill2';
@@ -232,6 +232,7 @@ function buildPayloadTeam(){
       spd:nft.spd,
       luck:nft.luck,
       def:nft.def,
+      mag:nft.mag, res:nft.res,
       weaponId:nft.weaponId,
       weaponUses:nft.weaponUses,
       equippedRowId:nft.equippedRowId,

@@ -10,10 +10,10 @@ import {BattleScenePlayer} from '../render/battleScene.js?v=skill2';
 import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261223s';
 import {sound} from '../engine/audio.js?v=20261223s';
 import {maps} from '../data/pvpMaps.js?v=20261223s';
-import {pickText as txt} from '../i18n.js?v=20261223s';
+import {pickText as txt} from '../i18n.js?v=20261230a';
 import {calcAttackSpeed} from '../../lib/combat.js?v=20261223s';
-import {other,free,alive,terrain,replay,equip} from './rules.js?v=arena6';
-import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=arena6';
+import {other,free,alive,terrain,replay,equip} from './rules.js?v=20261230a';
+import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=20261230a';
 
 function cutScene(game,ev){
   const scene=replay(game,ev);

@@ -1,5 +1,5 @@
-import {ease,sat} from './duelMotion.js?v=skill2';
-import {getLang} from '../i18n.js?v=20261223s';
+import {ease,sat} from './duelMotion.js?v=20261230a';
+import {getLang} from '../i18n.js?v=20261230a';
 const identity={
  thief:[0,'影返','Shadow Step','#cd94ff'],
  fighter:[1,'断梁','Earthsplitter','#ff883a'],

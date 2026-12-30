@@ -160,7 +160,8 @@ export function readSavedGameParty() {
 
 export function listenForGameParty(onParty) {
   window.addEventListener('message', event => {
-    if (event && event.origin && event.origin !== location.origin) return;
+    if (!event || event.origin !== location.origin) return;
+    if (window.parent && window.parent !== window && event.source !== window.parent) return;
     const data = event && event.data;
     if (!data || data.type !== PARTY_MESSAGE) return;
     const list = rosterFromMessage(data);

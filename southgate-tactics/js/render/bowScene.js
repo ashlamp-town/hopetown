@@ -1,7 +1,7 @@
 // Sylvie · Starfall. The animation is keyed to one already-resolved combat event.
 import {frames} from './bowFrames.js?v=star1';
-import {ease,sat} from './duelMotion.js?v=skill2';
-import {getLang} from '../i18n.js?v=20261223s';
+import {ease,sat} from './duelMotion.js?v=20261230a';
+import {getLang} from '../i18n.js?v=20261230a';
 
 const ms=n=>n*1000/60;
 const beat=t=>Math.floor(t*.06+.00001);

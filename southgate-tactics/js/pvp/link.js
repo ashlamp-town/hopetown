@@ -1,4 +1,4 @@
-import {normalizeAccount} from './rules.js?v=arena6';
+import {normalizeAccount} from './rules.js?v=20261230a';
 
 const MATCH_STORAGE_KEY='ht-ranked-10v10-match';
 const AUTHORITY_SESSION_KEY='ashlamp-authority-session-v1';

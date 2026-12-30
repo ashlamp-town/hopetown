@@ -10,7 +10,7 @@ import {
   tickMatch,
   validateTeam,
   viewMatch
-} from './rules.js?v=20261223s';
+} from './rules.js?v=20261230a';
 
 const QUEUE_STALE_MS=45000;
 const MATCHED_TICKET_TTL_MS=60000;
@@ -37,6 +37,7 @@ export class RankedMatchmaker{
     this.pickFirstFn=opts.pickFirstFn||null;
     this.onStart=opts.onStart;
     this.onFinish=opts.onFinish;
+    this.refreshTeamFn=opts.refreshTeamFn||null;
     this.queue=[];
     this.matches=new Map();
     this.activeByAccount=new Map();
@@ -102,10 +103,27 @@ export class RankedMatchmaker{
       this.activeByAccount.delete(acct);
     }
 
-    const cleanTeam=validateTeam(team);
+    let cleanTeam=validateTeam(team);
     this._removeAccountFromQueue(acct,'replaced');
 
-    const oppIdx=this.queue.findIndex(entry=>entry.account!==acct);
+    let oppIdx=this.queue.findIndex(entry=>entry.account!==acct);
+    if(oppIdx>=0&&typeof this.refreshTeamFn==='function'){
+      // A09: refresh the joining side first; its own failure is reported to it.
+      cleanTeam=validateTeam(this.refreshTeamFn(acct,cleanTeam,now));
+      // A09: a waiting opponent that became invalid (unstaked, hungry, locked) is
+      // removed from the queue; the joining side is not failed because of it.
+      while(oppIdx>=0){
+        const waiting=this.queue[oppIdx];
+        try{
+          waiting.team=validateTeam(this.refreshTeamFn(waiting.account,waiting.team,now));
+          break;
+        }catch(err){
+          this.queue.splice(oppIdx,1);
+          this._notifyQueue(waiting,{status:'expired',now,reason:String(err&&(err.errorCode||err.message)||'invalid')});
+          oppIdx=this.queue.findIndex(entry=>entry.account!==acct);
+        }
+      }
+    }
     if(oppIdx>=0){
       check(this.matches.size<MAX_MATCHES,'full');
       const opp=this.queue[oppIdx];

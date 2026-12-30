@@ -1,9 +1,9 @@
 // This layer consumes resolved combat events. All timings below are local to a single action.
 import {HERO,FOE,GOLD,FALL,at,ease,clamp} from './swordFrames.js?v=gold1';
 import {makeSwordFx,cutIn} from './swordFx.js?v=gold1';
-import {reaction} from './duelMotion.js?v=skill2';
+import {reaction} from './duelMotion.js?v=20261230a';
 import {atmosphere,captions} from './duelFx.js?v=flow1';
-import {getLang} from '../i18n.js?v=20261223s';
+import {getLang} from '../i18n.js?v=20261230a';
 
 const ms=f=>f*1000/60;
 const Z=1.95, FLOOR=202, HOME=214/Z-125, FOE_HOME=618/Z-369;

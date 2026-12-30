@@ -1,10 +1,10 @@
-import {getLang,t} from '../i18n.js?v=20261223s';
+import {getLang,t} from '../i18n.js?v=20261230a';
 import {sound} from '../engine/audio.js?v=20261223s';
 import {bakeMapTerrainFrames} from '../render/pixelTiles.js?v=20261223s';
 import {maps,spawn} from '../data/pvpMaps.js?v=20261223s';
 import {HERO_TEMPLATES} from '../data/units.js?v=20261223s';
 import {templateIdForClass} from '../nft-roster.js?v=20261223s';
-import {CAPACITY} from './rules.js?v=20261223s';
+import {CAPACITY} from './rules.js?v=20261230a';
 import {drawCart} from '../render/cart.js?v=20261223s';
 
 export const $=id=>document.getElementById(id);
@@ -19,7 +19,8 @@ export function escapeHtml(value){
     .replace(/&/g,'&amp;')
     .replace(/</g,'&lt;')
     .replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;');
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
 }
 export function shortAccount(addr){
   if(!addr)return L('未登录','Not signed in');
