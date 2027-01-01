@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>希望镇 · 演武</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100dvh; display: grid; place-items: center; background: #18140f; color: #fff5de }
+  main { position: relative; width: min(100vw, 177.77778dvh); aspect-ratio: 16/9; container-type: inline-size }
+  .hidden { visibility: hidden }
+  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated }
+  footer { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between;
+    padding: 4% 4% 2%; background: linear-gradient(transparent, #191008d9 75%, #191008f5);
+    font: bold 2.16cqw/1.2 Georgia, 'Songti SC', SimSun, serif; text-shadow: 0 1px 3px #190f08 }
+  section { position: relative; width: 36%; padding-left: 7.5%; --hp: #7fcfff }
+  section:last-child { padding: 0 7.5% 0 0; --hp: #ff8064 }
+  header { display: flex; align-items: center; justify-content: space-between }
+  section:last-child header { flex-direction: row-reverse }
+  .cutFace { position: absolute; left: 0; bottom: -.6cqw; width: 6cqw; height: 6cqw; object-fit: cover;
+    background: #372e26; border: .18cqw solid #cfb582; image-rendering: pixelated }
+  .cutFace.R { left: auto; right: 0 }
+  small { color: #f7e3bc; font: bold 1.87cqw/1 Georgia, serif }
+  .track { margin-top: .72cqw; height: 1.18cqw; border: .13cqw solid #b79861; background: #100b08 }
+  .track div { height: 100%; background: var(--hp); box-shadow: inset 0 .2cqw #ffffff57 }
+  section:last-child .track div { margin-left: auto }
+  button { position: absolute; bottom: 3.1%; left: 50%; transform: translateX(-50%);
+    cursor: pointer; background: #281c14eb; color: #ffe2a6; border: .16cqw solid #d6ae6d;
+    padding: 1cqw 2.4cqw; font: bold 2.1cqw Georgia, 'Songti SC', SimSun, serif; letter-spacing: .08em }
+  button:hover, button:focus-visible { background: #5a3924; color: white; outline: 1px solid #ffe2a6; outline-offset: 2px }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage" class="hidden">
+    <canvas></canvas>
+    <footer>
+      <section>
+        <header><span id="bs-left-name"></span><small id="bs-left-hp-num"></small></header>
+        <div class="track"><div id="bs-left-hp-bar"></div></div>
+      </section>
+      <section>
+        <header><span id="bs-right-name"></span><small id="bs-right-hp-num"></small></header>
+        <div class="track"><div id="bs-right-hp-bar"></div></div>
+      </section>
+    </footer>
+  </div>
+  <button type="button" hidden></button>
+</main>
+<script type="module">
+  import { BattleScenePlayer } from './js/render/battleScene.js?v=skill2';
+  import { sound } from './js/engine/audio.js?v=20261223s';
+  import { setLang } from './js/i18n.js?v=20261230a';
+  import { HERO_TEMPLATES, cloneWeapon } from './js/data/units.js';
+  import { resolveCombat } from './lib/combat.js?v=light1';
+
+  const params = new URLSearchParams(location.search);
+  const en = params.get('lang') === 'en';
+  setLang(en ? 'en' : 'zh');
+  document.documentElement.lang = en ? 'en' : 'zh-CN';
+  if (en) document.title = 'Hope Town · Duel';
+  sound.setMuted(params.get('muted') !== '0');
+
+  // Local combat fixtures only. The replay never applies its result to a roster.
+  const attacker = { ...HERO_TEMPLATES.leo, id: 'leo', side: 'B', facing: 1, hp: 42, maxHp: 42,
+    stats: {str:12, skl:18, spd:16, lck:8, def:12, con:8}, weapon: cloneWeapon('killer_sword') };
+  const defender = { ...HERO_TEMPLATES.barton, id: 'barton', side: 'R', facing: -1, hp: 44, maxHp: 44,
+    stats: {str:13, skl:15, spd:11, lck:6, def:10, con:12}, weapon: cloneWeapon('killer_axe') };
+  // Fixed rolls demonstrate a critical, a counter and a finishing follow-up.
+  const rolls = [.12, .18, .25, .16, .65];
+  const result = resolveCombat(attacker, defender, {}, {}, 1, { rng: () => rolls.shift() ?? .5 });
+  const player = new BattleScenePlayer(document.querySelector('#stage'), document.querySelector('canvas'), {persistent: true});
+  const replay = document.querySelector('button');
+  replay.textContent = en ? '↻ Replay' : '↻ 重播';
+  async function play() {
+    replay.hidden = true;
+    if (!sound.muted) {
+      sound.unlock();
+      if (sound.ctx?.state === 'suspended') sound.ctx.resume().catch(() => {});
+    }
+    try {
+      await player.play({attacker, defender, result});
+    } finally {
+      replay.hidden = false;
+    }
+  }
+  replay.addEventListener('click', play);
+  play();
+</script>
+</body>
+</html>
