@@ -1,19 +1,19 @@
-import {openForecast,cycleGear} from './forecast.js?v=20270101music';
-import {actionMenu,placeMenu,menuKey} from './actions.js?v=20270101music';
+import {openForecast,cycleGear} from './forecast.js?v=20270101music2';
+import {actionMenu,placeMenu,menuKey} from './actions.js?v=20270101music2';
 import {WEAPONS} from '../data/units.js?v=20261223s';
 import {mainGameWeapon} from '../nft-loadout.js?v=20261223s';
 import {getMoveCost} from '../data/terrains.js?v=20261223s';
 import {targets,support,holder,inZone,addThreat} from './siege.js?v=20261223s';
 import {MapRenderer} from '../render/mapRenderer.js?v=20261223s';
 import {arenaLandscape} from '../render/playback.js?v=20261223s';
-import {BattleScenePlayer} from '../render/battleScene.js?v=20270101music';
+import {BattleScenePlayer} from '../render/battleScene.js?v=20270101music2';
 import {getUnitAt,computeMoveAndAttackRange,reconstructPath,tileKey} from '../engine/grid.js?v=20261223s';
-import {sound} from '../engine/audio.js?v=20270101music';
+import {sound} from '../engine/audio.js?v=20270101music2';
 import {maps} from '../data/pvpMaps.js?v=20261223s';
 import {pickText as txt} from '../i18n.js?v=20261230a';
 import {calcAttackSpeed} from '../../lib/combat.js?v=20261223s';
 import {other,free,alive,terrain,replay,equip} from './rules.js?v=20261230a';
-import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=20270101music';
+import {$,L,sideName,cls,shortAccount,escapeHtml,button as btn,on,dismiss,flash,modal,page} from './ui.js?v=20270101music2';
 
 function cutScene(game,ev){
   const scene=replay(game,ev);

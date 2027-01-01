@@ -1,4 +1,4 @@
-import {$,L,cls,on} from './ui.js?v=20270101music';
+import {$,L,cls,on} from './ui.js?v=20270101music2';
 import {t,pickText} from '../i18n.js?v=20261230a';
 import {calcAttackSpeed} from '../../lib/combat.js?v=20261223s';
 import {loadout} from './rules.js?v=20261230a';

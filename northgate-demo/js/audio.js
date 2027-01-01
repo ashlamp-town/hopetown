@@ -11,17 +11,17 @@ window.PTD = window.PTD || {};
   const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
   // HTMLAudio BGM channels
-  const bgmTitle = new Audio("../assets/audio/bgm-title.mp3?v=20270101music");
+  const bgmTitle = new Audio("../assets/audio/bgm-title.mp3?v=20270101music2");
   bgmTitle.loop = true;
   bgmTitle.preload = "none";
   bgmTitle.volume = 0.42;
 
-  const bgmBattle = new Audio("../assets/audio/bgm-battle.mp3?v=20270101music");
+  const bgmBattle = new Audio("../assets/audio/bgm-battle.mp3?v=20270101music2");
   bgmBattle.loop = true;
   bgmBattle.preload = "none";
   bgmBattle.volume = bgmVol;
 
-  const bgmTown = new Audio("../assets/audio/bgm-town.mp3?v=20270101music");
+  const bgmTown = new Audio("../assets/audio/bgm-town.mp3?v=20270101music2");
   bgmTown.loop = true;
   bgmTown.preload = "none";
   bgmTown.volume = bgmVol * 0.85;

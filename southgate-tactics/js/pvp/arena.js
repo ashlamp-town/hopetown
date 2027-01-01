@@ -1,12 +1,12 @@
 import {getLang,setLang,toggleLang} from '../i18n.js?v=20261230a';
-import {sound} from '../engine/audio.js?v=20270101music';
+import {sound} from '../engine/audio.js?v=20270101music2';
 import {alive,normalizeAccount,SQUAD_SIZE} from './rules.js?v=20261230a';
 import {fetchLocks,RankedLink,readAccountSession,savedMatch,forgetMatch,fetchArenaStats} from './link.js?v=arena6';
-import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=20270101music';
-import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20270101music';
+import {renderLobby,autoPickTen,syncLineupWithParty,healthyNfts,formatElapsed} from './lobby.js?v=20270101music2';
+import {$,L,sideName,shortAccount,escapeHtml,button as btn,on,show,dismiss,flash,help,page,soundLabel,speedLabel,modal} from './ui.js?v=20270101music2';
 import {fullPlayback,savePlayback} from '../render/playback.js?v=20261223s';
 import {listenForGameParty,readSavedGameParty} from '../nft-roster.js?v=20261223s';
-import * as board from './board.js?v=20270101music';
+import * as board from './board.js?v=20270101music2';
 
 const LINEUP_CACHE_KEY='ht-ranked-10v10-lineup-v1';
 

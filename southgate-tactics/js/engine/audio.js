@@ -29,8 +29,8 @@ const SFX_FILES = {
 };
 
 const BGM_FILES = {
-  town:   'assets/audio/bgm-town.ogg?v=20270101music',
-  battle: 'assets/audio/bgm-battle.ogg?v=20270101music',
+  town:   'assets/audio/bgm-town.ogg?v=20270101music2',
+  battle: 'assets/audio/bgm-battle.ogg?v=20270101music2',
   title:  'assets/audio/bgm-title.ogg'
 };
 
