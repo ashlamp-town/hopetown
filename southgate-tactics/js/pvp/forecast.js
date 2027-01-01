@@ -1,5 +1,5 @@
 import {pickText as txt} from '../i18n.js?v=20261230a';
-import {$,L,button as btn,cls,on,show} from './ui.js?v=20261230a';
+import {$,L,button as btn,cls,on,show} from './ui.js?v=20270101music';
 import {compareGear} from './comparison.js?v=20261223s';
 
 const blows=m=>m.canAttack?m.dmg+(m.double?' ×2':''):'—';

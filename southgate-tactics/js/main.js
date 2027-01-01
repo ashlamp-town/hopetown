@@ -55,10 +55,10 @@ import {
   updatePreviewPath
 } from './engine/grid.js?v=light1';
 import { decideEnemyAction } from './engine/ai.js?v=light1';
-import { sound } from './engine/audio.js?v=20261223s';
+import { sound } from './engine/audio.js?v=20270101music';
 import { MapRenderer } from './render/mapRenderer.js?v=legionlight1';
 import { fullPlayback, savePlayback, campaignLandscape } from './render/playback.js?v=20261223s';
-import { BattleScenePlayer } from './render/battleScene.js?v=skill2';
+import { BattleScenePlayer } from './render/battleScene.js?v=20270101music';
 
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));

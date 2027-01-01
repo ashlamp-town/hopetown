@@ -1,5 +1,5 @@
 import {getLang,t} from '../i18n.js?v=20261230a';
-import {sound} from '../engine/audio.js?v=20261223s';
+import {sound} from '../engine/audio.js?v=20270101music';
 import {bakeMapTerrainFrames} from '../render/pixelTiles.js?v=20261223s';
 import {maps,spawn} from '../data/pvpMaps.js?v=20261223s';
 import {HERO_TEMPLATES} from '../data/units.js?v=20261223s';

@@ -10,7 +10,7 @@ import {
   nftCanUseWeapon
 } from '../nft-loadout.js?v=20261223s';
 import {CAPACITY,SQUAD_SIZE} from './rules.js?v=20261230a';
-import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=20261230a';
+import {$,L,cls,escapeHtml,shortAccount,button as btn,on,flash,page,mini} from './ui.js?v=20270101music';
 
 function defaultWeaponKey(nft,preferred){
   const list=buildLoadout(nft).map(e=>({
